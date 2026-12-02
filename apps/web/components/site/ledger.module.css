@@ -1,0 +1,58 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+}
+.empty {
+  width: 100%;
+  padding: 56px 0;
+  border-top: 1px solid rgba(151, 252, 228, 0.16);
+  border-bottom: 1px solid rgba(151, 252, 228, 0.16);
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(28px, 3.4vw, 40px);
+  letter-spacing: -0.015em;
+  color: var(--text-dim);
+}
+.rows {
+  width: 100%;
+  border-top: 1px solid rgba(151, 252, 228, 0.16);
+  font-family: var(--mono);
+  font-size: 13.5px;
+}
+.rows li {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1.4fr auto;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid rgba(151, 252, 228, 0.1);
+}
+.rows time,
+.rows span {
+  color: var(--text-dim);
+}
+.rows a {
+  color: var(--mint);
+}
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 56px;
+}
+.totals dt {
+  font-size: 14px;
+  color: var(--text-dim);
+}
+.totals dd {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: 40px;
+  line-height: 1.1;
+}
+@media (max-width: 640px) {
+  .rows li {
+    grid-template-columns: 1fr auto;
+    gap: 6px 16px;
+  }
+}

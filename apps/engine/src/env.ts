@@ -1,0 +1,79 @@
+import { configFromEnv, type CoreConfig } from '@lanx/core';
+
+export type Mode = 'paper' | 'live';
+
+export interface Env {
+  mode: Mode;
+  databaseUrl: string;
+  tickMs: number;
+  /** Set by env; the admin command can also pause. */
+  pauseOpens: boolean;
+  /** Closes everything and refuses new positions. Only on the owner's direct order. */
+  closeAll: boolean;
+  hlApi: string;
+  hlWs: string;
+  deriveApi: string;
+  /** Required in live mode. */
+  encKey: Buffer | null;
+  encKeyVersion: number;
+  /** Older master keys, kept only until every row is sealed with the current one. */
+  oldEncKeys: Map<number, Buffer>;
+  builder: `0x${string}` | null;
+  builderFeeF: number;
+  alertWebhook: string | null;
+  ledgerContract: `0x${string}` | null;
+  ledgerSignerKey: `0x${string}` | null;
+  ledgerIntervalMin: number;
+  elysiumRpc: string | null;
+  elysiumChainId: number;
+  cfg: CoreConfig;
+}
+
+const hex = (s: string | undefined, bytes: number): `0x${string}` | null => {
+  if (!s) return null;
+  const v = (s.startsWith('0x') ? s : `0x${s}`).toLowerCase();
+  if (!new RegExp(`^0x[0-9a-f]{${bytes * 2}}$`).test(v)) throw new Error('a hex setting is malformed');
+  return v as `0x${string}`;
+};
+
+function oldKeys(raw: string | undefined): Map<number, Buffer> {
+  const out = new Map<number, Buffer>();
+  for (const part of (raw ?? '').split(',').filter(Boolean)) {
+    const [v, k] = part.split(':');
+    out.set(Number(v), Buffer.from(k ?? '', 'base64'));
+  }
+  return out;
+}
+
+export function loadEnv(e: NodeJS.ProcessEnv = process.env): Env {
+  const mode = (e.ENGINE_MODE || 'paper') as Mode;
+  if (mode !== 'paper' && mode !== 'live') throw new Error('ENGINE_MODE must be paper or live');
+  if (!e.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+  const encKey = e.AGENT_KEY_ENC_KEY ? Buffer.from(e.AGENT_KEY_ENC_KEY, 'base64') : null;
+  if (encKey && encKey.length !== 32) throw new Error('AGENT_KEY_ENC_KEY must be 32 bytes in base64');
+  if (mode === 'live' && !encKey) throw new Error('AGENT_KEY_ENC_KEY is required in live mode');
+  const builder = hex(e.LANX_BUILDER_ADDRESS, 20);
+  if (mode === 'live' && !builder) throw new Error('LANX_BUILDER_ADDRESS is required in live mode');
+  return {
+    mode,
+    databaseUrl: e.DATABASE_URL,
+    tickMs: Number(e.ENGINE_TICK_MS) || 3000,
+    pauseOpens: e.ENGINE_PAUSE_OPENS === 'true',
+    closeAll: e.ENGINE_CLOSE_ALL === 'true',
+    hlApi: e.HL_API_URL || 'https://api.hyperliquid.xyz',
+    hlWs: e.HL_WS_URL || 'wss://api.hyperliquid.xyz/ws',
+    deriveApi: e.DERIVE_API_URL || 'https://api.derive.xyz/v3',
+    encKey,
+    encKeyVersion: Number(e.AGENT_KEY_VERSION) || 1,
+    oldEncKeys: oldKeys(e.AGENT_KEY_ENC_KEYS_OLD),
+    builder,
+    builderFeeF: Number(e.LANX_BUILDER_FEE_F) || 50,
+    alertWebhook: e.ALERT_WEBHOOK_URL || null,
+    ledgerContract: hex(e.LEDGER_CONTRACT, 20),
+    ledgerSignerKey: hex(e.LEDGER_SIGNER_KEY, 32),
+    ledgerIntervalMin: Number(e.LEDGER_INTERVAL_MIN) || 10,
+    elysiumRpc: e.ELYSIUM_RPC_URL || null,
+    elysiumChainId: Number(e.ELYSIUM_CHAIN_ID) || 99901,
+    cfg: configFromEnv(e),
+  };
+}

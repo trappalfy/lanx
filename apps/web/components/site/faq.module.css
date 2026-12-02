@@ -1,0 +1,64 @@
+.list {
+  interpolate-size: allow-keywords;
+}
+.list details {
+  border-top: 1px solid rgba(151, 252, 228, 0.12);
+}
+.list details:last-child {
+  border-bottom: 1px solid rgba(151, 252, 228, 0.12);
+}
+.list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 0;
+  font-size: 18.5px;
+  cursor: pointer;
+  list-style: none;
+  transition: color 0.2s var(--ease);
+}
+.list summary::-webkit-details-marker {
+  display: none;
+}
+.list summary:hover {
+  color: var(--mint);
+}
+.list summary i {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.list summary i::before,
+.list summary i::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6.5px;
+  width: 14px;
+  height: 1px;
+  background: var(--mint);
+  transition: transform 0.3s var(--ease);
+}
+.list summary i::after {
+  transform: rotate(90deg);
+}
+.list details[open] summary i::after {
+  transform: rotate(0deg);
+}
+.list p {
+  max-width: 62ch;
+  padding: 0 40px 26px 0;
+  font-size: 16.5px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+.list details::details-content {
+  height: 0;
+  overflow: hidden;
+  transition: height 0.3s var(--ease), content-visibility 0.3s allow-discrete;
+}
+.list details[open]::details-content {
+  height: auto;
+}

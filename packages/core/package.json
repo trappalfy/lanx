@@ -1,0 +1,17 @@
+{
+  "name": "@lanx/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

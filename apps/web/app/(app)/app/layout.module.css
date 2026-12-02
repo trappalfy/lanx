@@ -1,0 +1,36 @@
+.shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+.bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(3, 33, 28, 0.2), rgba(3, 33, 28, 0.86) 45%, rgba(2, 14, 12, 0.95));
+}
+.main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+@media (min-width: 901px) {
+  .shell:has([data-view]) {
+    height: 100dvh;
+    min-height: 760px;
+  }
+}
+@media (max-width: 900px) {
+  /* The market list loads below the fold: the footer must not be there first and jump. */
+  .main {
+    min-height: 100dvh;
+  }
+}

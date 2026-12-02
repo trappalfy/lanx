@@ -1,0 +1,209 @@
+.hero {
+  position: relative;
+  min-height: min(100svh, 1040px);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background: var(--deep);
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 34%;
+  background: linear-gradient(180deg, transparent, var(--deep));
+  pointer-events: none;
+}
+.heroGrid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  align-items: center;
+  gap: 56px;
+  padding-top: 120px;
+  padding-bottom: 72px;
+}
+.heroText {
+  max-width: 700px;
+}
+.h1 {
+  font-size: clamp(52px, 8.1vw, 108px);
+  line-height: 0.98;
+  letter-spacing: -0.022em;
+}
+.h1 em,
+.h2 em,
+.big em {
+  display: block;
+}
+.sub {
+  max-width: 47ch;
+  margin-top: 28px;
+  font-size: clamp(17px, 1.45vw, 19.5px);
+  line-height: 1.55;
+  color: rgba(246, 254, 253, 0.84);
+}
+.note {
+  margin-left: 2px;
+  padding: 0 3px;
+  color: var(--mint);
+}
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 34px;
+}
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 34px;
+  margin-top: 44px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: rgba(246, 254, 253, 0.72);
+}
+.heroCard {
+  justify-self: end;
+  width: 100%;
+  max-width: 440px;
+}
+
+.section {
+  position: relative;
+  padding-block: clamp(88px, 11vw, 168px);
+}
+.big {
+  max-width: 16ch;
+  font-size: clamp(46px, 7.2vw, 104px);
+}
+.h2 {
+  font-size: clamp(42px, 5.2vw, 72px);
+}
+.prose {
+  display: grid;
+  gap: 18px;
+  max-width: 52ch;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(40px, 7vw, 112px);
+  align-items: start;
+}
+.split .prose,
+.head .prose {
+  margin-top: 30px;
+}
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(32px, 6vw, 96px);
+  align-items: end;
+  margin-bottom: clamp(44px, 5vw, 72px);
+}
+
+.products {
+  background: linear-gradient(180deg, var(--deep), #04261f 60%, #052b25);
+}
+.products .big {
+  margin-bottom: clamp(48px, 6vw, 88px);
+}
+
+.how {
+  background: linear-gradient(180deg, #052b25, #03201b 45%, #03211c);
+}
+.howGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: start;
+  margin-top: clamp(44px, 5vw, 72px);
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  padding: 22px 0;
+  border-top: 1px solid rgba(151, 252, 228, 0.14);
+  font-size: 18px;
+  line-height: 1.5;
+}
+.steps li:last-child {
+  border-bottom: 1px solid rgba(151, 252, 228, 0.14);
+}
+.steps span {
+  font-size: 13px;
+  line-height: 27px;
+  color: var(--mint);
+}
+
+.floor {
+  background: linear-gradient(180deg, #03211c, #07332c 50%, #06302a);
+}
+.gap {
+  padding-top: 18px;
+  border-top: 1px solid rgba(151, 252, 228, 0.14);
+  color: var(--foam);
+}
+.custody {
+  background: linear-gradient(180deg, #06302a, #03211c 70%);
+}
+.ledger {
+  background: linear-gradient(180deg, #03211c, #021a16);
+}
+.markets {
+  background: linear-gradient(180deg, #021a16, #03211c 40%, #03211c);
+}
+.faq {
+  background: linear-gradient(180deg, #03211c, var(--abyss));
+}
+.faqGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+  gap: clamp(32px, 6vw, 96px);
+}
+
+@media (max-width: 1000px) {
+  .heroGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+    padding-top: 128px;
+  }
+  .heroCard {
+    justify-self: start;
+  }
+  .split,
+  .head,
+  .howGrid,
+  .faqGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .head {
+    gap: 0;
+  }
+}
+@media (max-width: 560px) {
+  .heroGrid {
+    padding-top: 112px;
+    gap: 36px;
+  }
+  .heroCard {
+    max-width: none;
+  }
+  .metrics {
+    margin-top: 32px;
+    gap: 6px 22px;
+    font-size: 12.5px;
+  }
+  .steps li {
+    grid-template-columns: 44px 1fr;
+    font-size: 17px;
+  }
+  .prose {
+    font-size: 17px;
+  }
+}

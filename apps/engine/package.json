@@ -1,0 +1,31 @@
+{
+  "name": "@lanx/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "admin": "tsx src/admin.ts",
+    "seed": "tsx src/paper/seed.ts",
+    "report": "tsx src/paper/report.ts",
+    "backtest:fetch": "tsx src/backtest/fetch.ts",
+    "backtest:run": "tsx src/backtest/run.ts",
+    "backtest:report": "tsx src/backtest/report.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lanx/core": "workspace:*",
+    "@lanx/db": "workspace:*",
+    "@lanx/feeds": "workspace:*",
+    "@nktkas/hyperliquid": "^0.33.3",
+    "tsx": "^4.23.15",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

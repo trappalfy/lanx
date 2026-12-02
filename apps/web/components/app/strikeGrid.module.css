@@ -1,0 +1,102 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px 6px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+.toggle {
+  display: inline-flex;
+  gap: 2px;
+}
+.toggle button {
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.toggle button[aria-pressed='true'] {
+  color: var(--mint);
+  background: rgba(151, 252, 228, 0.12);
+}
+.scroll {
+  overflow: auto;
+  padding: 0 8px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(151, 252, 228, 0.25) transparent;
+}
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.table th {
+  padding: 3px 4px;
+  font-weight: 400;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.table thead th {
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+.table thead th[data-atm='true'] {
+  color: var(--mint);
+}
+.table thead small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-soft);
+}
+.table tbody th,
+.table thead th:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #062b26;
+  border-radius: 6px;
+}
+.cell {
+  width: 100%;
+  min-width: 62px;
+  height: 31px;
+  border-radius: 7px;
+  background: rgba(80, 210, 193, 0.1);
+  color: var(--foam);
+  white-space: nowrap;
+  transition: background-color 0.15s var(--ease);
+}
+.cell[data-both='true'] {
+  height: 37px;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: pre;
+}
+.cell:hover:not(:disabled) {
+  background: rgba(80, 210, 193, 0.24);
+}
+.cell[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--deep);
+}
+.cell:disabled {
+  background: rgba(246, 254, 253, 0.03);
+  color: rgba(246, 254, 253, 0.28);
+  cursor: not-allowed;
+}
+.note {
+  padding: 18px 8px;
+  font-size: 13.5px;
+  color: var(--text-dim);
+}

@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+# These ship prebuilt binaries or JS fallbacks; their install scripts are not needed.
+allowBuilds:
+  esbuild: false
+  sharp: false
+  bufferutil: false
+  keccak: false
+  utf-8-validate: false

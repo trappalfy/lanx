@@ -1,0 +1,108 @@
+.card {
+  width: 100%;
+  max-width: 440px;
+  padding: 22px 22px 8px;
+  border-radius: 22px;
+  background: rgba(11, 48, 42, 0.6);
+  box-shadow: 0 40px 90px -30px rgba(2, 14, 12, 0.85);
+}
+/* Light from the shader lands on the upper edge of the card. */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(90% 34% at 46% 0%, rgba(151, 252, 228, 0.2), transparent 72%),
+    linear-gradient(180deg, rgba(151, 252, 228, 0.07), transparent 22%);
+  pointer-events: none;
+  animation: lit 9s ease-in-out infinite alternate;
+}
+@keyframes lit {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.market {
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.meta {
+  font-size: 13.5px;
+  color: var(--text-dim);
+}
+.price {
+  text-align: right;
+}
+.price p:first-child {
+  font-size: 19px;
+  line-height: 1.25;
+}
+.change {
+  font-size: 13px;
+  min-height: 20px;
+}
+.seg {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 18px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(2, 14, 12, 0.46);
+}
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-dim);
+  transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+}
+.seg button:hover {
+  color: var(--foam);
+}
+.seg button[aria-pressed='true'] {
+  background: rgba(151, 252, 228, 0.16);
+  color: var(--mint);
+}
+.body {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin: 18px -8px 0;
+  padding: 0 8px 12px;
+  border-radius: 14px;
+}
+.rows {
+  margin-top: 14px;
+  font-size: 14px;
+}
+.rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid rgba(151, 252, 228, 0.1);
+}
+.rows dt {
+  color: var(--text-dim);
+}
+.rows dd {
+  font-size: 13.5px;
+}

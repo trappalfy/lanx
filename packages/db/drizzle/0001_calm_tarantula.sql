@@ -1,0 +1,1 @@
+ALTER TABLE "positions" ADD COLUMN "resync_at" timestamp with time zone;

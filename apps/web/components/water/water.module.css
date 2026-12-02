@@ -1,0 +1,30 @@
+.host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 46% at 60% 14%, rgba(30, 110, 99, 0.62), transparent 70%),
+    linear-gradient(180deg, #03211c 0%, #031a16 45%, #020e0c 100%);
+}
+.host canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0;
+  transition: opacity 1.1s var(--ease);
+}
+.host[data-ready='true'] canvas {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero {
+    background: #020e0c url('/brand/water-still.webp') center top / cover no-repeat;
+  }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 760px) {
+  .hero {
+    background-image: url('/brand/water-still-m.webp');
+  }
+}

@@ -1,0 +1,129 @@
+export const metadata = {
+  title: 'Docs',
+  description: 'How Lanx prices options, hedges them with perps, protects the budget, charges fees and proves what it did.',
+};
+
+# How Lanx <em>works</em>
+
+Lanx lets you take an option-like position on a Hyperliquid market: up, down, or both ways at once. You set a budget. The engine turns it into an option size and hedges it with a perpetual future on your own Hyperliquid account.
+
+This page is the long version of the site. It covers the pricing, the floor, the costs and the ways a result can differ from the textbook option.
+
+<h2 id="how-it-works">How it works</h2>
+
+You choose a market, a direction, a strike, an expiry and a budget. The budget is what you are prepared to lose.
+
+1. Lanx prices one unit of the option with Black-Scholes and divides your budget by it. That gives the option size, in coins.
+2. The engine opens a perp position on your account with the size of the option's delta.
+3. As price moves, delta changes. When the position drifts outside a band, the engine places an order to bring it back in line.
+4. At expiry the engine closes the perp. Whatever the position made or lost is already in your account.
+
+There is no counterparty and no options order book. Everything executes as ordinary perp orders on Hyperliquid, so your results come from the market and the hedging, not from a payout.
+
+### Three products
+
+<table>
+  <thead>
+    <tr><th>Product</th><th>It is</th><th>It gains when</th><th>Hedge</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Up</td><td>a call</td><td>price ends above the strike, after the budget is earned back</td><td>long perp</td></tr>
+    <tr><td>Down</td><td>a put</td><td>price ends below the strike, after the budget is earned back</td><td>short perp</td></tr>
+    <tr><td>Both</td><td>a call and a put on the same strike</td><td>price travels far enough either way</td><td>net position, near zero at the strike</td></tr>
+  </tbody>
+</table>
+
+Hyperliquid nets positions per market on one account. A straddle made from two separate options would not work, because the two hedges would collapse into one position. Lanx holds Both as a single position with one budget and one floor.
+
+<h2 id="pricing">Pricing</h2>
+
+Prices use Black-Scholes with no interest rate. Perp funding is not part of the price; it flows into the result of the position.
+
+```
+d1 = (ln(S/K) + sigma^2 * T / 2) / (sigma * sqrt(T))
+d2 = d1 - sigma * sqrt(T)
+
+C = S * N(d1) - K * N(d2)
+P = K * N(-d2) - S * N(-d1)
+```
+
+Size and hedge follow from them, with B for the budget and q for the size:
+
+```
+Up     q = B / C          hedge = +q * N(d1)
+Down   q = B / P          hedge = -q * (1 - N(d1))
+Both   q = B / (C + P)    hedge = q * (2 * N(d1) - 1)
+```
+
+Ideal payoff at expiry, before costs:
+
+```
+Up     q * max(S - K, 0) - B       breakeven  K + B / q
+Down   q * max(K - S, 0) - B       breakeven  K - B / q
+Both   q * |S - K| - B             breakeven  K + B / q  and  K - B / q
+```
+
+<h2 id="volatility">Volatility</h2>
+
+The price of an option depends on how much the market is expected to move.
+
+- **Implied (Derive).** For markets with listed options on Derive, we use implied volatility near your strike, interpolated between expiries. Quotes older than five minutes are not used.
+- **Realized 30d.** For everything else we use the hourly candles of the last 30 days on Hyperliquid, with a lower bound.
+
+On top of it there is a cushion. It makes the option a little smaller for the same budget, which leaves room for the difference between the volatility that was priced and the one that happens. The ticket shows the volatility and its source. It updates every hour.
+
+<h2 id="the-floor">The floor</h2>
+
+Every position has a running loss: the perp's realized and unrealized profit and loss since it opened, with Hyperliquid fees, the Lanx fee and funding included. The engine checks it every few seconds.
+
+- **At 70% of the budget** what is left buys a new option at the same strike and expiry, at current prices. The size goes down and the floor moves further away. The app says "Resized to protect your budget".
+- **At 90% of the budget** the same happens once more.
+- **At 97% of the budget** the engine closes the hedge. The position is closed with the reason "Closed at floor".
+
+Behind every position sits a reduce-only stop order on Hyperliquid, at the price where the remaining loss would reach the budget. It moves with each rebalance. It is there in case the engine is slow or down. If the net hedge of Both is below 10 dollars, no stop is placed, because there is almost no directional risk.
+
+A very fast gap can push a loss a little past your budget. Prices can jump between two checks, or between a check and an order.
+
+<h2 id="fees">Fees</h2>
+
+Lanx charges 0.05% of each order the engine places: opening, rebalancing, resizing and closing. It is collected with Hyperliquid's builder fee mechanism, which you approve once, and you can see it in your fills.
+
+Hyperliquid's own trading fees and funding apply as usual, and they count toward your result and toward the floor.
+
+<h2 id="margin">Margin</h2>
+
+Positions use isolated margin. The engine sets leverage and keeps enough margin behind the hedge so that liquidation sits beyond the floor. To open, you need free USDC on Hyperliquid for the budget, the initial margin under the largest expected hedge, the fee and two dollars. The ticket shows the amount as "Needs on Hyperliquid".
+
+Free margin still belongs to you. If the market moves faster than the hedge, Hyperliquid can liquidate the perp. In that case the position is closed with the reason "Liquidated" and is not opened again.
+
+<h2 id="expiry-and-renewal">Expiry and renewal</h2>
+
+At expiry the engine closes the hedge and the result stays in your account. You can close early at any time from Positions, with one signature.
+
+The trading key you approve has a lifetime of 90 days. Thirty days before it ends, the app shows a "Renew trading key" banner. If it is not renewed, the engine closes your positions three days before the key expires.
+
+You can also revoke the key on Hyperliquid at any time. A revoked or expired key is never reused.
+
+<h2 id="risks">Risks</h2>
+
+- **Replication.** The hedge follows the option only as well as realized volatility matches the priced one. If the market moves harder than priced, the option is worth less than its textbook version. If it moves less, you get more. Both is the most sensitive to this, and shorter expiries are worse. Trading costs add up because each adjustment is an order.
+- **Gaps.** A jump between two checks can push a loss a little past the budget.
+- **Engine.** The engine can be slow or unavailable. The stop order on Hyperliquid is the backstop for that. It is not a promise.
+- **Keys.** The trading key can trade your whole Hyperliquid account. It can't withdraw or send funds. Use a wallet just for Lanx.
+- **Your own trades.** Trading the same market on the same account changes the position the engine keeps. If it does not match, the engine pauses rebalancing and asks you to resync or close.
+- **Funding.** Over long expiries, funding can take a visible share of the budget.
+- **Markets.** Prices on some markets follow assets that trade only part of the day. They can gap when the underlying market opens.
+
+Nothing here is financial advice. Lanx is software. Options carry risk, including the loss of your budget.
+
+<h2 id="ledger-and-verification">Ledger and verification</h2>
+
+Everything the engine does, with every position it opens, resizes or closes, is written into a batch. A batch is serialized as canonical JSON (RFC 8785), hashed with keccak-256 and the hash is sent to the `LanxLedger` contract on Elysium every 10 minutes.
+
+To check a batch:
+
+1. Open [the ledger](/app/ledger) and download the JSON of a batch.
+2. Compute keccak-256 of the file exactly as downloaded, without changing a byte.
+3. Compare the result with the `root` in the contract's `Anchored` event for that batch id.
+
+The JSON carries the actions of the engine: the position, the market, the mark price, the hedge before and after, the fill and the fees. Addresses are included, because they are public on Hyperliquid anyway. Keys and signatures are not.

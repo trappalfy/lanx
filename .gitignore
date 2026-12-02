@@ -1,0 +1,32 @@
+node_modules
+.turbo
+.next
+dist
+out
+coverage
+.DS_Store
+*.log
+# secrets: only .env.example is ever committed
+.env*
+!.env.example
+# local data
+.pgdata
+.data
+.run
+# foundry
+contracts/out
+contracts/cache
+contracts/broadcast
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+# kept out of the public repository
+*.md
+/docs/
+/lanx-brief/
+.claude
+apps/web/scripts
+*.tsbuildinfo
+*.pem
+*.key
+/keystore/

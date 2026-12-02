@@ -1,0 +1,220 @@
+import { hedgeTarget, yearsBetween } from '@lanx/core';
+import { describe, expect, it } from 'vitest';
+import type { Actual, Executor } from '../src/hl/executor';
+import { paperExecutor } from '../src/hl/paper';
+import { closePosition, resync, tickPosition, trade } from '../src/loop/position';
+import { BTC, DAY, T0, at, context, position, surface } from './helpers';
+
+const target = (p: ReturnType<typeof position>, S: number, now = T0) => hedgeTarget(p.kind, p.q, { S, K: p.strike, T: yearsBetween(now, p.expiry.getTime()), sigma: 0.6 });
+
+describe('rebalance', () => {
+  it('trades to the target and puts a stop behind it', async () => {
+    const { ctx, mem } = context();
+    const p = position();
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    expect(p.held).toBeCloseTo(target(p, 100_000), 4);
+    expect(mem.types()).toEqual(['rebalance', 'backstop']);
+    expect(p.stopPx).toBeLessThan(100_000);
+    // The stop is where the whole budget is gone.
+    expect(p.pnlUsd + p.held * ((p.stopPx as number) - 100_000)).toBeCloseTo(-100, 0);
+  });
+
+  it('does nothing inside the band: 10% for one side, 15% for Both', async () => {
+    for (const [kind, off, trades] of [['up', 0.09, 0], ['up', 0.11, 1], ['both', 0.14, 0], ['both', 0.16, 1]] as const) {
+      const { ctx, mem } = context();
+      const p = position({ kind });
+      p.held = target(p, 100_000) + off * p.q;
+      p.cashUsd = -p.held * 100_000;
+      await tickPosition(p, BTC, at(100_000), surface, ctx);
+      expect(mem.list.filter((a) => a.type === 'rebalance')).toHaveLength(trades);
+    }
+  });
+
+  it('a quiet tick only makes sure the stop is there', async () => {
+    const { ctx, mem } = context();
+    const p = position();
+    p.held = target(p, 100_000) + 0.04 * p.q;
+    p.cashUsd = -p.held * 100_000;
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    expect(mem.types()).toEqual(['backstop']);
+  });
+
+  it('skips a trade below the minimum order', async () => {
+    const { ctx, mem } = context();
+    const p = position({ q: 0.0005, qInitial: 0.0005 });
+    p.held = target(p, 100_000) - 0.00009;
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    expect(mem.list.filter((a) => a.cloid !== null)).toHaveLength(0);
+  });
+
+  it('writes the action before the order and charges both fees', async () => {
+    const { ctx, mem } = context();
+    let seen = 0;
+    ctx.exec = { ...ctx.exec, order: async (r) => ((seen = mem.list.length), paperExecutor(0.0005).order(r)) };
+    const p = position();
+    await trade(p, BTC, 0.01, 100_000, 'rebalance', 0.01, ctx);
+    expect(seen).toBe(1);
+    expect(mem.list[0]?.fill?.builderFee).toBeCloseTo(1000.2 * 0.0005, 4);
+    expect(p.feesUsd).toBeCloseTo(1000.2 * 0.00095, 4);
+    expect(p.pnlUsd).toBeCloseTo(-0.2 - p.feesUsd, 6);
+    expect(mem.list[0]?.cloid?.slice(2, 18)).toBe('0a1b2c3d4e5f6071');
+  });
+
+  it('survives a rejected order', async () => {
+    const { ctx, mem, alerts } = context();
+    ctx.exec = { ...ctx.exec, order: async () => Promise.reject(new Error('rejected')) };
+    const p = position();
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    expect(p.held).toBe(0);
+    expect(mem.list[0]?.fill?.sz).toBe(0);
+    expect(alerts.some((a) => a.startsWith('order:'))).toBe(true);
+  });
+
+  it('stops hedging without volatility but keeps the floor', async () => {
+    const { ctx, alerts } = context();
+    const p = position({ held: 0.02, cashUsd: -2000 });
+    await tickPosition(p, BTC, at(99_000), null, ctx);
+    expect(p.status).toBe('open');
+    expect(alerts).toContain('vol:BTC');
+    await tickPosition(p, BTC, at(95_000), null, ctx);
+    expect(p.closeReason).toBe('floor');
+  });
+});
+
+describe('floor, shrink and stop', () => {
+  it('shrinks at 70% and again at 90%, and never grows', async () => {
+    const { ctx, mem } = context();
+    const p = position({ held: 0.02, cashUsd: -2000 });
+    await tickPosition(p, BTC, at(96_400), surface, ctx);
+    expect(p.shrinks).toBe(1);
+    const q1 = p.q;
+    expect(q1).toBeLessThanOrEqual(0.03);
+    expect(mem.types()).toContain('shrink');
+    p.cashUsd -= 18;
+    await tickPosition(p, BTC, at(96_400), surface, ctx);
+    expect(p.shrinks).toBe(2);
+    expect(p.q).toBeLessThanOrEqual(q1);
+  });
+
+  it('closes at 97% of the budget', async () => {
+    const { ctx } = context();
+    const p = position({ held: 0.02, cashUsd: -2000 });
+    await tickPosition(p, BTC, at(95_140), surface, ctx);
+    expect(p).toMatchObject({ status: 'closed', closeReason: 'floor', held: 0 });
+  });
+
+  it('paper stop closes when the price crosses it, at the price of the tick', async () => {
+    const { ctx, mem } = context();
+    const p = position({ held: 0.02, cashUsd: -2000, stopPx: 95_000, stopCloid: 'x' });
+    await tickPosition(p, BTC, at(94_000), surface, ctx);
+    expect(p).toMatchObject({ status: 'closed', closeReason: 'floor', held: 0 });
+    expect(mem.types()).toContain('backstop');
+    expect(p.pnlUsd).toBeLessThan(-119);
+  });
+
+  it('retries a close with a wider price and keeps closing until it is done', async () => {
+    const { ctx, alerts } = context();
+    const slips: number[] = [];
+    let allow = false;
+    const paper = paperExecutor(0.0005);
+    ctx.exec = { ...paper, order: async (r) => (slips.push(r.slippage), allow ? paper.order(r) : { sz: 0, px: 0, fee: 0, builderFee: 0 }) };
+    const p = position({ held: 0.02, cashUsd: -2000 });
+    expect(await closePosition(p, BTC, 100_000, 'user', ctx)).toBe(false);
+    expect(p.status).toBe('closing');
+    expect(slips.map((x) => Number(x.toFixed(4)))).toEqual([0.003, 0.009, 0.03]);
+    expect(alerts.some((a) => a.startsWith('close:'))).toBe(true);
+    allow = true;
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    expect(p).toMatchObject({ status: 'closed', closeReason: 'user' });
+  });
+
+  it('closes at expiry and before the trading key ends', async () => {
+    const a = context();
+    const p = position({ held: 0.02, cashUsd: -2000 });
+    a.clock.now = T0 + 7 * DAY;
+    await tickPosition(p, BTC, at(100_500), surface, a.ctx);
+    expect(p.closeReason).toBe('expiry');
+
+    const b = context({ keyValidUntil: () => T0 + 3 * DAY });
+    const r = position({ held: 0.02, cashUsd: -2000 });
+    await tickPosition(r, BTC, at(100_000), surface, b.ctx);
+    expect(r.closeReason).toBe('agent_expiry');
+  });
+});
+
+describe('paper funding', () => {
+  it('is paid once per hour, by the long when the rate is positive', async () => {
+    const { ctx, clock } = context();
+    const p = position({ held: 0.02, cashUsd: -2000 });
+    clock.now = T0 + 2 * 3_600_000 + 5000;
+    await tickPosition(p, BTC, at(100_000, { funding: 0.0001 }), null, ctx);
+    expect(p.fundingUsd).toBeCloseTo(-0.4, 9);
+    await tickPosition(p, BTC, at(100_000, { funding: 0.0001 }), null, ctx);
+    expect(p.fundingUsd).toBeCloseTo(-0.4, 9);
+  });
+});
+
+describe('reconciliation', () => {
+  const hl = (over: Partial<Actual>): Executor => ({
+    ...paperExecutor(0.0005),
+    paper: false,
+    actual: async () => ({ size: 0.02, margin: 300, liquidated: false, stopFilled: false, foreign: false, ledger: { held: 0.02, cash: -2000, fees: 1 }, funding: -0.1, ...over }),
+  });
+  const held = () => position({ held: 0.02, cashUsd: -2000, paper: false, feesUsd: 1, stopPx: 95_000, stopCloid: '0x1' });
+
+  it('keeps hedging when everything matches', async () => {
+    const { ctx } = context({ exec: hl({}) });
+    const p = held();
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    expect(p).toMatchObject({ status: 'open', fundingUsd: -0.1 });
+  });
+
+  it('a trade by hand pauses rebalancing and raises an alert', async () => {
+    const { ctx, mem, alerts } = context({ exec: hl({ size: 0.05, foreign: true, ledger: { held: 0.05, cash: -5000, fees: 1 } }) });
+    const p = held();
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    expect(p.status).toBe('attention');
+    expect(mem.list.filter((a) => a.type === 'rebalance')).toHaveLength(0);
+    expect(alerts.some((a) => a.startsWith('attention:'))).toBe(true);
+    // The floor still counts the real position.
+    expect(p.held).toBe(0.05);
+  });
+
+  it('attention still closes at the floor', async () => {
+    const { ctx } = context({ exec: hl({ size: 0.05, foreign: true, ledger: { held: 0.05, cash: -5000, fees: 1 } }) });
+    const p = held();
+    p.status = 'attention';
+    ctx.exec = { ...ctx.exec, order: async (r) => ((ctx.exec.actual = async () => null), paperExecutor(0.0005).order(r)) };
+    await tickPosition(p, BTC, at(98_000), surface, ctx);
+    expect(p.closeReason).toBe('floor');
+  });
+
+  it('adopts its own fill whose answer was lost', async () => {
+    const { ctx } = context({ exec: hl({ size: 0.015, ledger: { held: 0.015, cash: -1500, fees: 1 } }) });
+    const p = held();
+    await tickPosition(p, BTC, at(100_000), null, ctx);
+    expect(p).toMatchObject({ status: 'open', held: 0.015, cashUsd: -1500 });
+  });
+
+  it('recognises a liquidation and a filled stop', async () => {
+    const a = context({ exec: hl({ size: 0, liquidated: true, ledger: { held: 0, cash: -150, fees: 2 } }) });
+    const p = held();
+    await tickPosition(p, BTC, at(93_000), surface, a.ctx);
+    expect(p).toMatchObject({ status: 'closed', closeReason: 'liquidation' });
+    expect(a.alerts.some((k) => k.startsWith('liq:'))).toBe(true);
+
+    const b = context({ exec: hl({ size: 0, stopFilled: true, ledger: { held: 0, cash: -99, fees: 1 } }) });
+    const r = held();
+    await tickPosition(r, BTC, at(94_900), surface, b.ctx);
+    expect(r).toMatchObject({ status: 'closed', closeReason: 'floor', pnlUsd: -100.1 });
+  });
+
+  it('resync accepts the position as it is', async () => {
+    const { ctx } = context({ exec: hl({ size: 0.05, ledger: { held: 0.05, cash: -5000, fees: 3 } }) });
+    const p = held();
+    p.status = 'attention';
+    await resync(p, BTC, 100_000, ctx);
+    expect(p).toMatchObject({ status: 'open', held: 0.05, feesUsd: 3, note: null });
+    expect(p.resyncAt?.getTime()).toBe(T0);
+  });
+});

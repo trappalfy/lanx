@@ -1,0 +1,132 @@
+.panel {
+  border: 1px solid rgba(151, 252, 228, 0.16);
+  background: rgba(2, 14, 12, 0.4);
+  border-radius: 4px;
+}
+.formulas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.formulas > div {
+  padding: 22px 24px 24px;
+}
+.formulas > div + div {
+  border-left: 1px solid rgba(151, 252, 228, 0.12);
+}
+.formulas span {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 13.5px;
+  color: var(--text-dim);
+}
+.formulas code {
+  display: block;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--foam);
+}
+.scene {
+  border-top: 1px solid rgba(151, 252, 228, 0.12);
+  padding: 18px 24px 20px;
+}
+.svg {
+  width: 100%;
+  height: auto;
+}
+.curve {
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 2;
+}
+.strike {
+  stroke: rgba(246, 254, 253, 0.2);
+  stroke-dasharray: 2 5;
+}
+.drop {
+  stroke: rgba(151, 252, 228, 0.35);
+}
+.dot {
+  fill: var(--foam);
+}
+.halo {
+  fill: var(--mint);
+  opacity: 0.2;
+}
+.txt {
+  fill: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.reads {
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.reads > div {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid rgba(151, 252, 228, 0.08);
+}
+.reads dt {
+  color: var(--text-dim);
+}
+.reads dd {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+}
+.val {
+  min-width: 62px;
+  text-align: right;
+}
+.bar {
+  position: relative;
+  flex: 1;
+  max-width: 240px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(151, 252, 228, 0.1);
+  overflow: hidden;
+}
+.bar b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--teal);
+}
+.centered b {
+  left: auto;
+}
+.centered::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(246, 254, 253, 0.5);
+}
+@media (max-width: 560px) {
+  .formulas {
+    grid-template-columns: 1fr;
+  }
+  .formulas > div {
+    padding: 18px 18px 16px;
+  }
+  .formulas > div + div {
+    border-left: 0;
+    border-top: 1px solid rgba(151, 252, 228, 0.12);
+  }
+  .scene {
+    padding-inline: 18px;
+  }
+  .reads > div {
+    grid-template-columns: 88px 1fr;
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "lanx",
+  "private": true,
+  "packageManager": "pnpm@12.14.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint:copy": "node scripts/lint-copy.mjs",
+    "db:up": "bash scripts/dev-db.sh up",
+    "db:down": "bash scripts/dev-db.sh down",
+    "db:migrate": "pnpm --filter @lanx/db migrate",
+    "paper": "bash scripts/paper-run.sh",
+    "engine:admin": "pnpm --filter @lanx/engine run admin"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.13",
+    "typescript": "^5.9.0"
+  }
+}

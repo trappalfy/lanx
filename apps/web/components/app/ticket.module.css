@@ -1,0 +1,240 @@
+.ticket {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 18px 0;
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.name {
+  font-size: 18px;
+  font-weight: 500;
+}
+.head p:last-child {
+  font-size: 17px;
+}
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 14px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(2, 14, 12, 0.42);
+}
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-dim);
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+.seg button:hover {
+  color: var(--foam);
+}
+.seg button[aria-pressed='true'] {
+  background: rgba(151, 252, 228, 0.16);
+  color: var(--mint);
+}
+.field {
+  margin-top: 16px;
+}
+.field label,
+.lab {
+  font-size: 13.5px;
+  color: var(--text-dim);
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.row p {
+  font-size: 14px;
+}
+.row small {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--mint);
+}
+.budget {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 0 5px 0 14px;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid rgba(151, 252, 228, 0.18);
+  background: rgba(2, 14, 12, 0.3);
+}
+.budget:focus-within {
+  border-color: var(--teal);
+}
+.budget > span {
+  color: var(--text-dim);
+}
+.budget input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: 17px;
+}
+.presets {
+  display: flex;
+  gap: 2px;
+}
+.presets button,
+.chips button,
+.atm {
+  border-radius: var(--r-pill);
+  font-size: 13px;
+  color: var(--text-dim);
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.presets button {
+  padding: 8px 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.presets button:hover,
+.chips button:hover,
+.atm:hover {
+  color: var(--foam);
+}
+.presets button[aria-pressed='true'],
+.chips button[aria-pressed='true'],
+.atm[aria-pressed='true'] {
+  color: var(--mint);
+  background: rgba(151, 252, 228, 0.14);
+}
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+.slider input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.slider input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(151, 252, 228, 0.16) 49.6%, var(--mint) 49.6%, var(--mint) 50.4%, rgba(151, 252, 228, 0.16) 50.4%);
+}
+.slider input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(151, 252, 228, 0.16);
+}
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--foam);
+  box-shadow: 0 0 0 5px rgba(151, 252, 228, 0.16);
+}
+.slider input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--foam);
+}
+.atm {
+  padding: 7px 12px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 4px 0 0 -8px;
+}
+.chips button {
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.chart {
+  margin-top: 10px;
+  min-height: 150px;
+}
+.sum {
+  margin-top: 8px;
+  font-size: 13.5px;
+}
+.sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  border-top: 1px solid rgba(151, 252, 228, 0.09);
+}
+.sum dt {
+  color: var(--text-dim);
+}
+.sum sup {
+  color: var(--mint);
+  line-height: 0;
+}
+.sum dd {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  text-align: right;
+}
+.sum dd small {
+  margin-left: 8px;
+  font-size: 11.5px;
+  color: var(--text-soft);
+}
+.problem {
+  margin-top: 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--foam);
+  padding-left: 12px;
+  border-left: 2px solid var(--down);
+}
+.foot {
+  position: sticky;
+  bottom: 0;
+  margin: 12px -18px 0;
+  padding: 12px 18px 14px;
+  background: linear-gradient(180deg, rgba(9, 48, 42, 0), #0a352e 22%);
+}
+.open {
+  width: 100%;
+  height: 52px;
+  margin-top: 10px;
+  font-size: 16px;
+}
+.gap {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-soft);
+}
+.note {
+  padding: 30px 0;
+  font-size: 13.5px;
+  color: var(--text-dim);
+}

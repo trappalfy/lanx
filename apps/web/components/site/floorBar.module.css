@@ -1,0 +1,53 @@
+.bar {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(151, 252, 228, 0.1);
+}
+.fill {
+  position: absolute;
+  inset: 0 3% 0 0;
+  border-radius: 7px 0 0 7px;
+  background: linear-gradient(90deg, rgba(80, 210, 193, 0.5), var(--mint));
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 2.2s var(--ease) 0.15s;
+}
+.wrap[data-in='true'] .fill {
+  transform: none;
+}
+.bar i {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  width: 1px;
+  background: var(--foam);
+}
+.list {
+  margin-top: 28px;
+}
+.list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0;
+  border-top: 1px solid rgba(151, 252, 228, 0.12);
+}
+.list dt {
+  font-size: 17px;
+  color: var(--text-dim);
+}
+.list dd {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(52px, 6vw, 84px);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums;
+}
+.list dd small {
+  font-size: 0.5em;
+  margin-left: 3px;
+  color: var(--mint);
+}
