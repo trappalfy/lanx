@@ -2,7 +2,10 @@
 
 /** Hyperliquid user-signed actions. Only the owner's wallet can sign these; our server never does. */
 
-const HL_API = process.env.NEXT_PUBLIC_HL_API_URL || 'https://api.hyperliquid.xyz';
+import { networkOf } from '@lanx/core';
+import { HL_API } from '@lanx/feeds';
+
+const hyperliquidChain = networkOf(HL_API);
 
 interface UserAction {
   action: Record<string, unknown>;
@@ -39,7 +42,7 @@ export function approveAgentTypedData(chainId: number, agentAddress: `0x${string
       { name: 'agentName', type: 'string' },
       { name: 'nonce', type: 'uint64' },
     ],
-    { hyperliquidChain: 'Mainnet', agentAddress, agentName, nonce: Date.now() },
+    { hyperliquidChain, agentAddress, agentName, nonce: Date.now() },
     { type: 'approveAgent' },
   );
 }
@@ -55,7 +58,7 @@ export function approveBuilderFeeTypedData(chainId: number, builder: `0x${string
       { name: 'builder', type: 'address' },
       { name: 'nonce', type: 'uint64' },
     ],
-    { hyperliquidChain: 'Mainnet', maxFeeRate: `${(fee * 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}%`, builder, nonce: Date.now() },
+    { hyperliquidChain, maxFeeRate: `${(fee * 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}%`, builder, nonce: Date.now() },
     { type: 'approveBuilderFee' },
   );
 }

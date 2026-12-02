@@ -1,5 +1,6 @@
+import { ERR, isAllowed } from '@lanx/core';
 import { agents, and, desc, eq, inArray } from '@lanx/db';
-import { serverConfig } from '@/lib/server/data';
+import { allowlist, serverConfig } from '@/lib/server/data';
 import { getDb } from '@/lib/server/db';
 import { getEngineStatus } from '@/lib/server/engine';
 import { fail, json, sessionAddress } from '@/lib/server/session';
@@ -29,6 +30,7 @@ export async function GET() {
 export async function POST() {
   const address = await sessionAddress();
   if (!address) return fail(401, 'Sign in first.');
+  if (!isAllowed(allowlist, address)) return fail(403, ERR.closedTest);
   const db = getDb();
   if (!db) return fail(503, 'Trading is not available yet.');
   await db.insert(agents).values({ userAddress: address, status: 'requested' }).onConflictDoNothing();

@@ -1,7 +1,7 @@
 import { recoverTypedDataAddress } from 'viem';
-import { checkIntent, ERR, intentTypedData, quote, sigmaFor, sizeDrifted, yearsBetween, type LanxIntent } from '@lanx/core';
+import { checkIntent, ERR, intentTypedData, isAllowed, quote, sigmaFor, sizeDrifted, yearsBetween, type LanxIntent } from '@lanx/core';
 import { and, count, eq, gt, intents, ne, positions, sum } from '@lanx/db';
-import { getMarket, serverConfig } from '@/lib/server/data';
+import { allowlist, getMarket, serverConfig } from '@/lib/server/data';
 import { getDb } from '@/lib/server/db';
 import { getEngineStatus } from '@/lib/server/engine';
 import { fail, json, sessionAddress } from '@/lib/server/session';
@@ -28,6 +28,7 @@ export async function POST(req: Request) {
   if ((recent?.n ?? 0) >= PER_MINUTE) return fail(429, 'Too many requests. Try again in a minute.');
 
   if (i.action === 'open') {
+    if (!isAllowed(allowlist, address)) return fail(403, ERR.closedTest);
     const status = await getEngineStatus();
     if (status.state === 'offline') return fail(503, 'The engine is offline. Try again later.');
     if (status.state === 'paused') return fail(503, 'New positions are paused for now. Open positions are still managed.');
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
     const q = quote({ kind: i.kind, S: m.mark, K, T: yearsBetween(now, expiry), sigma: sig.sigma, budget: Number(i.budget), market: m }, serverConfig);
     if (q.error) return fail(400, q.error.message);
     if (sizeDrifted(Number(i.maxSizeX), q.sizeX, serverConfig.maxSizeDrift)) return fail(409, ERR.moved);
-    const [total] = await db.select({ s: sum(positions.budgetUsd) }).from(positions).where(ne(positions.status, 'closed'));
+    const [total] = await db.select({ s: sum(positions.budgetUsd) }).from(positions).where(and(ne(positions.status, 'closed'), eq(positions.paper, status.mode === 'paper')));
     if (Number(total?.s ?? 0) + Number(i.budget) > serverConfig.maxTotalOpenBudgetUsd) return fail(400, 'The service is at its open budget limit. Try later.');
   }
 

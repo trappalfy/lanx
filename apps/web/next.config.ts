@@ -3,11 +3,17 @@ import createMDX from '@next/mdx';
 
 const dev = process.env.NODE_ENV === 'development';
 
+const hlApi = process.env.NEXT_PUBLIC_HL_API_URL || 'https://api.hyperliquid.xyz';
+const hlWs = process.env.NEXT_PUBLIC_HL_WS_URL || 'wss://api.hyperliquid.xyz/ws';
+// A wallet must never sign for one network while the server reads another.
+const hosts = [hlApi, hlWs, process.env.HL_API_URL || hlApi].map((u) => new URL(u).hostname);
+if (new Set(hosts).size > 1) throw new Error(`Hyperliquid addresses are on different networks: ${hosts.join(', ')}`);
+
 // Only what the product talks to: Hyperliquid, Derive, Elysium RPC, our API, WalletConnect.
 const connect = [
   "'self'",
-  'https://api.hyperliquid.xyz',
-  'wss://api.hyperliquid.xyz',
+  new URL(hlApi).origin,
+  new URL(hlWs).origin,
   'https://api.derive.xyz',
   'https://rpc.elysium.kinetiq.xyz',
   'https://elysium-mainnet.g.alchemy.com',

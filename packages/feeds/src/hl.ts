@@ -1,6 +1,7 @@
 import { assetId, classFromCategory, type MarketClass, type MarketSpec } from '@lanx/core';
 
-export const HL_API = 'https://api.hyperliquid.xyz';
+/** The browser has no other way to learn the network; servers pass `baseUrl`. */
+export const HL_API = process.env.NEXT_PUBLIC_HL_API_URL || 'https://api.hyperliquid.xyz';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {

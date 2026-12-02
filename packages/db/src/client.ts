@@ -9,7 +9,8 @@ export interface Connection {
   sql: postgres.Sql;
 }
 
-export function connect(url: string, max = 8): Connection {
-  const sql = postgres(url, { max, onnotice: () => {} });
+/** `pooled`: through a transaction pooler, which cannot keep prepared statements. The engine needs a direct connection for its leader lock. */
+export function connect(url: string, max = 8, pooled = false): Connection {
+  const sql = postgres(url, { max, onnotice: () => {}, ...(pooled ? { prepare: false, idle_timeout: 20 } : {}) });
   return { db: drizzle(sql, { schema }), sql };
 }
