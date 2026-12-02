@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { countdown, ERR, type CloseReason } from '@lanx/core';
 import { useAccount } from 'wagmi';
-import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { displayName, fmtPct, fmtPx, fmtSize, fmtUsd } from '@/lib/format';
 import { useNow } from '@/lib/client/live';
 import { decimal, useIntent, usePositions, useSignedIn, useSignIn } from '@/lib/client/trade';
 import { toast } from '@/lib/client/toasts';
+import { useConnectWallet } from '@/lib/client/wallet';
 import type { PositionView } from '@/lib/types';
 import { BudgetBar } from './BudgetBar';
 import styles from './positions.module.css';
@@ -78,7 +78,7 @@ function Card({ p, now }: { p: PositionView; now: number | null }) {
 
 export function PositionsView() {
   const { isConnected } = useAccount();
-  const { openConnectModal } = useConnectModal();
+  const connect = useConnectWallet();
   const signedIn = useSignedIn();
   const signIn = useSignIn();
   const q = usePositions();
@@ -98,7 +98,7 @@ export function PositionsView() {
             Sign in
           </button>
         ) : (
-          <button type="button" className="btn btn-primary" onClick={() => openConnectModal?.()}>
+          <button type="button" className="btn btn-primary" onClick={connect}>
             Connect wallet
           </button>
         )}

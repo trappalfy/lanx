@@ -2,16 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ConnectButton } from '@rainbow-me/rainbowkit';
 import { useAccount } from 'wagmi';
 import { Wordmark } from '@/components/site/Header';
 import { useEngineStatus } from '@/components/site/EngineStatus';
-import { fmtUsd, shortAddr } from '@/lib/format';
+import { fmtUsd } from '@/lib/format';
 import { site } from '@/lib/site';
 import { useHlAccount } from '@/lib/client/trade';
 import { ERR } from '@lanx/core';
 import { MarketSearch } from './MarketSearch';
 import { useOnboardingState } from './Onboarding';
+import { WalletButton } from './WalletButton';
 import styles from './appHeader.module.css';
 
 const NAV = [
@@ -54,13 +54,7 @@ export function AppHeader() {
               <span>Free USDC</span> <b className="mono">{account.data ? fmtUsd(account.data.freeUsdc) : '–'}</b>
             </p>
           )}
-          <ConnectButton.Custom>
-            {({ account: a, mounted, openAccountModal, openConnectModal }) => (
-              <button type="button" className={`btn ${mounted && a ? 'btn-ghost' : 'btn-primary'} ${styles.connect}`} onClick={mounted && a ? openAccountModal : openConnectModal}>
-                {mounted && a ? shortAddr(a.address) : 'Connect'}
-              </button>
-            )}
-          </ConnectButton.Custom>
+          <WalletButton />
         </div>
       </header>
       {site.appLive && isConnected && onboarding.next && (

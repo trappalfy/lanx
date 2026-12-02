@@ -5,7 +5,7 @@ export const site = {
   xUrl: process.env.NEXT_PUBLIC_X_URL || '', // [OWNER]
   ticker: process.env.NEXT_PUBLIC_TOKEN_TICKER || '', // [OWNER]
   tokenCa: process.env.NEXT_PUBLIC_TOKEN_CA || '', // [OWNER]
-  wcProjectId: process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '', // [OWNER]
+  privyAppId: process.env.NEXT_PUBLIC_PRIVY_APP_ID || '', // [OWNER]
   explorer: (process.env.NEXT_PUBLIC_ELYSIUM_EXPLORER_URL || 'https://elysium.kinetiq.xyz/explorer').replace(/\/$/, ''),
 };
 

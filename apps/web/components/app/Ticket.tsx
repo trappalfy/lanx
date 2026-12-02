@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useAccount } from 'wagmi';
-import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { KINDS, ERR, type Kind } from '@lanx/core';
 import { MiniPayoff, PayoffChart } from '@/components/payoff/PayoffChart';
 import { useEngineStatus } from '@/components/site/EngineStatus';
@@ -11,6 +10,7 @@ import { fmtPct, fmtPx, fmtSize, fmtUsd } from '@/lib/format';
 import { site } from '@/lib/site';
 import { PRESETS, useTicket } from '@/lib/client/ticket';
 import { decimal, useHlAccount, useIntent, usePositions } from '@/lib/client/trade';
+import { useConnectWallet } from '@/lib/client/wallet';
 import { useOnboardingState } from './Onboarding';
 import type { TicketModel } from './useTicketModel';
 import styles from './ticket.module.css';
@@ -21,7 +21,7 @@ export function Ticket({ model }: { model: TicketModel }) {
   const { kind, budget, m, expiryId, set } = useTicket();
   const [text, setText] = useState(String(budget));
   const { isConnected } = useAccount();
-  const { openConnectModal } = useConnectModal();
+  const connect = useConnectWallet();
   const status = useEngineStatus();
   const paper = status.data?.mode !== 'live';
   const account = useHlAccount(model.market?.dex ?? '');
@@ -68,7 +68,7 @@ export function Ticket({ model }: { model: TicketModel }) {
     );
   else if (!isConnected)
     button = (
-      <button type="button" className={`btn btn-primary ${styles.open}`} onClick={() => openConnectModal?.()}>
+      <button type="button" className={`btn btn-primary ${styles.open}`} onClick={connect}>
         Connect wallet
       </button>
     );

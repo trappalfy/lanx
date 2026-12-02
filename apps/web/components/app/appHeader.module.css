@@ -49,11 +49,6 @@
   font-weight: 400;
   color: var(--foam);
 }
-.connect {
-  height: 40px;
-  padding: 0 18px;
-  font-size: 14px;
-}
 .strip {
   position: relative;
   z-index: 19;

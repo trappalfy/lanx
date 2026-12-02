@@ -9,7 +9,7 @@ const hlWs = process.env.NEXT_PUBLIC_HL_WS_URL || 'wss://api.hyperliquid.xyz/ws'
 const hosts = [hlApi, hlWs, process.env.HL_API_URL || hlApi].map((u) => new URL(u).hostname);
 if (new Set(hosts).size > 1) throw new Error(`Hyperliquid addresses are on different networks: ${hosts.join(', ')}`);
 
-// Only what the product talks to: Hyperliquid, Derive, Elysium RPC, our API, WalletConnect.
+// Only what the product talks to: Hyperliquid, Derive, Elysium RPC, our API, Privy, WalletConnect.
 const connect = [
   "'self'",
   new URL(hlApi).origin,
@@ -17,6 +17,7 @@ const connect = [
   'https://api.derive.xyz',
   'https://rpc.elysium.kinetiq.xyz',
   'https://elysium-mainnet.g.alchemy.com',
+  'https://auth.privy.io/api/v1/apps/', // settings only: the app has no trackers, Privy's included
   'https://*.walletconnect.com',
   'https://*.walletconnect.org',
   'wss://*.walletconnect.com',
@@ -28,10 +29,10 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://explorer-api.walletconnect.com",
   "font-src 'self' data:",
   `connect-src ${connect}`,
-  'frame-src https://verify.walletconnect.com https://verify.walletconnect.org',
+  'frame-src https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org',
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -42,8 +43,6 @@ const config: NextConfig = {
   transpilePackages: ['@lanx/core', '@lanx/feeds', '@lanx/db'],
   pageExtensions: ['ts', 'tsx', 'mdx'],
   poweredByHeader: false,
-  // Optional wallet SDKs pulled in by RainbowKit; their own optional imports do not resolve.
-  turbopack: { resolveAlias: { '@base-org/account': './lib/stubs/empty.ts' } },
   agentRules: false,
   serverExternalPackages: ['postgres', 'pino-pretty'],
   async headers() {
