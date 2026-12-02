@@ -9,6 +9,7 @@
     "admin": "tsx src/admin.ts",
     "seed": "tsx src/paper/seed.ts",
     "report": "tsx src/paper/report.ts",
+    "rehearse": "tsx src/testnet/rehearse.ts",
     "backtest:fetch": "tsx src/backtest/fetch.ts",
     "backtest:run": "tsx src/backtest/run.ts",
     "backtest:report": "tsx src/backtest/report.ts",

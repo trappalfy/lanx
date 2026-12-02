@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import { useAccount, useSignTypedData } from 'wagmi';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { loadAgents, loadBuilderApproval } from '@lanx/feeds';
-import { approveAgentTypedData, approveBuilderFeeTypedData, sendUserAction } from '@/lib/client/hlActions';
+import { approveAgentTypedData, approveBuilderFeeTypedData, loadAgents, loadBuilderApproval, sendUserAction } from '@lanx/feeds';
 import { fmtUsd } from '@/lib/format';
 import { toast } from '@/lib/client/toasts';
 import { api, useHlAccount, useOnboarding, useSession, useSignIn, useSignedIn } from '@/lib/client/trade';

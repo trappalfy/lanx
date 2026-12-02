@@ -1,13 +1,9 @@
-'use client';
-
 /** Hyperliquid user-signed actions. Only the owner's wallet can sign these; our server never does. */
 
 import { networkOf } from '@lanx/core';
-import { HL_API } from '@lanx/feeds';
+import { HL_API } from './hl';
 
-const hyperliquidChain = networkOf(HL_API);
-
-interface UserAction {
+export interface UserAction {
   action: Record<string, unknown>;
   nonce: number;
   typedData: {
@@ -32,7 +28,7 @@ function build(chainId: number, primary: string, fields: { name: string; type: s
   };
 }
 
-export function approveAgentTypedData(chainId: number, agentAddress: `0x${string}`, agentName: string): UserAction {
+export function approveAgentTypedData(chainId: number, agentAddress: `0x${string}`, agentName: string, apiUrl = HL_API): UserAction {
   return build(
     chainId,
     'ApproveAgent',
@@ -42,13 +38,13 @@ export function approveAgentTypedData(chainId: number, agentAddress: `0x${string
       { name: 'agentName', type: 'string' },
       { name: 'nonce', type: 'uint64' },
     ],
-    { hyperliquidChain, agentAddress, agentName, nonce: Date.now() },
+    { hyperliquidChain: networkOf(apiUrl), agentAddress, agentName, nonce: Date.now() },
     { type: 'approveAgent' },
   );
 }
 
 /** Max fee rate travels as a percent string: "0.05%". */
-export function approveBuilderFeeTypedData(chainId: number, builder: `0x${string}`, fee: number): UserAction {
+export function approveBuilderFeeTypedData(chainId: number, builder: `0x${string}`, fee: number, apiUrl = HL_API): UserAction {
   return build(
     chainId,
     'ApproveBuilderFee',
@@ -58,16 +54,16 @@ export function approveBuilderFeeTypedData(chainId: number, builder: `0x${string
       { name: 'builder', type: 'address' },
       { name: 'nonce', type: 'uint64' },
     ],
-    { hyperliquidChain, maxFeeRate: `${(fee * 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}%`, builder, nonce: Date.now() },
+    { hyperliquidChain: networkOf(apiUrl), maxFeeRate: `${(fee * 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}%`, builder, nonce: Date.now() },
     { type: 'approveBuilderFee' },
   );
 }
 
-export async function sendUserAction(a: UserAction, signature: `0x${string}`): Promise<void> {
+export async function sendUserAction(a: UserAction, signature: `0x${string}`, apiUrl = HL_API): Promise<void> {
   const r = `0x${signature.slice(2, 66)}`;
   const s = `0x${signature.slice(66, 130)}`;
   const v = parseInt(signature.slice(130, 132), 16);
-  const res = await fetch(`${HL_API}/exchange`, {
+  const res = await fetch(`${apiUrl}/exchange`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ action: a.action, nonce: a.nonce, signature: { r, s, v: v < 27 ? v + 27 : v } }),
