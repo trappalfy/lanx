@@ -37,8 +37,16 @@
   text-align: right;
 }
 .what b {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: 4px;
   font-weight: 500;
   color: var(--mint);
+}
+/* The word sits on the line of the text around it. */
+.what b svg {
+  align-self: center;
 }
 .what small {
   margin-left: 8px;

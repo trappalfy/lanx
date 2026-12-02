@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { countdown, ERR, yearsBetween, type CloseReason } from '@lanx/core';
 import { useAccount } from 'wagmi';
 import { displayName, fmtPct, fmtPx, fmtSize, fmtUsd } from '@/lib/format';
+import { KindIcon } from '@/components/payoff/KindIcon';
 import { PayoffRays } from '@/components/payoff/PayoffRays';
 import { useLiveCtx, useMarkets, useNow } from '@/lib/client/live';
 import { decimal, useIntent, usePositions, useSignedIn, useSignIn } from '@/lib/client/trade';
@@ -38,7 +39,11 @@ function Card({ p, now }: { p: PositionView; now: number | null }) {
     <article className={`glass ${styles.card}`} data-attention={p.status === 'attention'}>
       <header>
         <h3>
-          {displayName(p.coin)} <em>{LABEL[p.kind]}</em>
+          {displayName(p.coin)}{' '}
+          <em className={styles.kind}>
+            <KindIcon kind={p.kind} />
+            {LABEL[p.kind]}
+          </em>
         </h3>
         <p className={`mono ${p.pnlUsd < 0 ? 'num-down' : 'num-up'} ${styles.pnl}`}>{fmtUsd(p.pnlUsd)}</p>
       </header>
@@ -185,7 +190,11 @@ export function PositionsView() {
               {closed.map((p) => (
                 <tr key={p.id}>
                   <th scope="row">
-                    {displayName(p.coin)} {LABEL[p.kind]}
+                    {displayName(p.coin)}{' '}
+                    <span className={styles.kind}>
+                      <KindIcon kind={p.kind} />
+                      {LABEL[p.kind]}
+                    </span>
                   </th>
                   <td>{fmtPx(p.strike)}</td>
                   <td>{fmtUsd(p.budgetUsd, 0)}</td>

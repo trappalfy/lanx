@@ -65,6 +65,16 @@
   font-size: 22px;
   color: var(--mint);
 }
+.kind {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: 4px;
+}
+/* The word sits on the line of the text around it. */
+.kind svg {
+  align-self: center;
+}
 .pnl {
   font-size: 19px;
 }

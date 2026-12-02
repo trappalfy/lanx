@@ -63,7 +63,7 @@ export function HeroTicket() {
       <div className={styles.seg} role="group" aria-label="Product">
         {KINDS.map((k) => (
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
-            <KindIcon kind={k} w={22} h={12} />
+            <KindIcon kind={k} />
             {LABEL[k]}
           </button>
         ))}

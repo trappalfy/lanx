@@ -106,7 +106,7 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
       <div className={styles.seg} role="group" aria-label="Product">
         {KINDS.map((k) => (
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => set({ kind: k })}>
-            <KindIcon kind={k} w={26} h={14} />
+            <KindIcon kind={k} />
             {LABEL[k]}
           </button>
         ))}

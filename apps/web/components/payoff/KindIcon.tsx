@@ -1,18 +1,16 @@
 import type { Kind } from '@lanx/core';
 
-/** Line icon of a product, for buttons and cards. */
-export function KindIcon({ kind, w = 120, h = 56, className, strokeWidth = 1.5 }: { kind: Kind; w?: number; h?: number; className?: string; strokeWidth?: number }) {
-  const b = h * 0.78;
-  const t = h * 0.14;
-  const d =
-    kind === 'up'
-      ? `M0 ${b} L${w * 0.48} ${b} L${w} ${t}`
-      : kind === 'down'
-        ? `M0 ${t} L${w * 0.52} ${b} L${w} ${b}`
-        : `M0 ${t} L${w * 0.5} ${b} L${w} ${t}`;
+const PATH: Record<Kind, string> = {
+  up: 'M8 13V3M4 7l4-4 4 4',
+  down: 'M8 3v10M4 9l4 4 4-4',
+  both: 'M5 13V3M2 6l3-3 3 3M11 3v10M8 10l3 3 3-3',
+};
+
+/** Arrow of an option type. Takes the color of the text next to it. */
+export function KindIcon({ kind, className }: { kind: Kind; className?: string }) {
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className={className} aria-hidden="true">
-      <path d={d} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d={PATH[kind]} />
     </svg>
   );
 }

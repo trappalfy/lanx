@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { countdown } from '@lanx/core';
 import { displayName, fmtPx, fmtUsd } from '@/lib/format';
 import { useNow } from '@/lib/client/live';
+import { KindIcon } from '@/components/payoff/KindIcon';
 import { usePositions, useSignedIn } from '@/lib/client/trade';
 import { BudgetBar } from './BudgetBar';
 import styles from './positionsStrip.module.css';
@@ -29,7 +30,11 @@ export function PositionsStrip() {
           {open.map((p) => (
             <li key={p.id}>
               <span className={styles.what}>
-                {displayName(p.coin)} <b>{LABEL[p.kind]}</b>
+                {displayName(p.coin)}{' '}
+                <b>
+                  <KindIcon kind={p.kind} />
+                  {LABEL[p.kind]}
+                </b>
                 <small>{fmtPx(p.strike)}</small>
               </span>
               <span className="mono">{now ? countdown(now, Date.parse(p.expiry)) : ''}</span>
