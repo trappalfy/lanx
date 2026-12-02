@@ -88,8 +88,11 @@
   font-size: 11.5px;
   color: var(--mint);
 }
+.rays {
+  margin-top: 14px;
+}
 .used {
-  margin-top: 16px;
+  margin-top: 12px;
   font-size: 13px;
   color: var(--text-dim);
 }

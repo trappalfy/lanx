@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { hedgeTarget, optionSize, payoff, unitPrice } from '@lanx/core';
+import { hedgeTarget, optionSize, payoffAtExpiry, unitPrice } from '@lanx/core';
 import styles from './hedgeScene.module.css';
 
 /**
@@ -17,7 +17,7 @@ const W = 520;
 const H = 170;
 const LO = 90;
 const HI = 110;
-const TOP = payoff('up', Q, K, B, HI) * 1.12;
+const TOP = payoffAtExpiry('up', Q, K, B, HI) * 1.12;
 const x = (s: number) => ((s - LO) / (HI - LO)) * W;
 const y = (s: number) => 16 + ((TOP - (unitPrice('up', { ...IN, S: s }) * Q - B)) / (TOP + 1.25)) * (H - 32);
 

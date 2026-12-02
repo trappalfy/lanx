@@ -18,9 +18,11 @@ interface Props {
   breakevens: number[];
   expiry: number | null;
   expiryId: string;
+  /** Price picked on the payoff chart. */
+  probe: number | null;
 }
 
-export function PriceChart({ coin, decimals, strike, breakevens, expiry, expiryId }: Props) {
+export function PriceChart({ coin, decimals, strike, breakevens, expiry, expiryId, probe }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
@@ -154,6 +156,19 @@ export function PriceChart({ coin, decimals, strike, breakevens, expiry, expiryI
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strike, beKey, state]);
+
+  useEffect(() => {
+    const s = series.current;
+    if (!s || probe === null || state !== 'ok') return;
+    const l = s.createPriceLine({ price: probe, color: '#F6FEFD', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: '' });
+    return () => {
+      try {
+        s.removePriceLine(l);
+      } catch {
+        // The chart was removed first.
+      }
+    };
+  }, [probe, state]);
 
   return (
     <div className={styles.wrap}>

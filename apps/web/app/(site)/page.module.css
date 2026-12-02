@@ -18,7 +18,7 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  grid-template-columns: minmax(0, 1fr) clamp(440px, 34.2vw, 492px);
   align-items: center;
   gap: 56px;
   padding-top: 120px;
@@ -67,7 +67,7 @@
 .heroCard {
   justify-self: end;
   width: 100%;
-  max-width: 440px;
+  max-width: 492px;
 }
 
 .section {

@@ -32,14 +32,14 @@ export function hedgeTarget(kind: Kind, q: number, i: BsInput): number {
 }
 
 /** Ideal result at expiry: before replication error, fees and funding. */
-export function payoff(kind: Kind, q: number, K: number, budget: number, sT: number): number {
+export function payoffAtExpiry(kind: Kind, q: number, K: number, budget: number, x: number): number {
   switch (kind) {
     case 'up':
-      return q * Math.max(sT - K, 0) - budget;
+      return q * Math.max(x - K, 0) - budget;
     case 'down':
-      return q * Math.max(K - sT, 0) - budget;
+      return q * Math.max(K - x, 0) - budget;
     case 'both':
-      return q * Math.abs(sT - K) - budget;
+      return q * Math.abs(x - K) - budget;
   }
 }
 
@@ -54,27 +54,4 @@ export function breakevens(kind: Kind, q: number, K: number, budget: number): nu
     case 'both':
       return [K - w, K + w];
   }
-}
-
-export interface CurvePoint {
-  x: number;
-  y: number;
-}
-
-/** Evenly sampled payoff curve. Equal sample counts make the curves morphable. */
-export function payoffCurve(
-  kind: Kind,
-  q: number,
-  K: number,
-  budget: number,
-  lo: number,
-  hi: number,
-  samples = 81,
-): CurvePoint[] {
-  const out: CurvePoint[] = [];
-  for (let n = 0; n < samples; n++) {
-    const x = lo + ((hi - lo) * n) / (samples - 1);
-    out.push({ x, y: payoff(kind, q, K, budget, x) });
-  }
-  return out;
 }

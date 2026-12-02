@@ -6,7 +6,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  bandFor, DEFAULT_CONFIG, HOURS_PER_YEAR, hedgeTarget, optionSize, payoff, pricingVol, realizedVol,
+  bandFor, DEFAULT_CONFIG, HOURS_PER_YEAR, hedgeTarget, optionSize, payoffAtExpiry, pricingVol, realizedVol,
   rebalanceDelta, roundPx, roundSz, shrinksReached, shrunkSize, sizeCapFor, tradableDelta, unitPrice,
   KINDS, MS_PER_YEAR, type Kind,
 } from '@lanx/core';
@@ -127,7 +127,7 @@ function sim(kind: Kind, entryBar: number, tenor: number, m: number, cushion: nu
   return {
     kind, tenor, m, cushion, src, budget, capped, sizeX, sigma: sigma0,
     rvLife: Math.sqrt((sumSq / Math.max(1, mins)) * 525_600),
-    pnl: pnl / budget, ideal: payoff(kind, q0, K, budget, sT) / budget, gross: (pnl + costs - fund) / budget,
+    pnl: pnl / budget, ideal: payoffAtExpiry(kind, q0, K, budget, sT) / budget, gross: (pnl + costs - fund) / budget,
     costs: costs / budget, funding: fund / budget, worst: Math.max(worst, -pnl) / budget,
     floor: floorAt >= 0, s70, s90, trades, ended: mins / (tenor * 1440),
   };

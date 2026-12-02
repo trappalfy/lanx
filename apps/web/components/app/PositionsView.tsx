@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { countdown, ERR, type CloseReason } from '@lanx/core';
+import { countdown, ERR, yearsBetween, type CloseReason } from '@lanx/core';
 import { useAccount } from 'wagmi';
 import { displayName, fmtPct, fmtPx, fmtSize, fmtUsd } from '@/lib/format';
-import { useNow } from '@/lib/client/live';
+import { PayoffRays } from '@/components/payoff/PayoffRays';
+import { useLiveCtx, useMarkets, useNow } from '@/lib/client/live';
 import { decimal, useIntent, usePositions, useSignedIn, useSignIn } from '@/lib/client/trade';
 import { toast } from '@/lib/client/toasts';
 import { useConnectWallet } from '@/lib/client/wallet';
@@ -24,6 +25,11 @@ const REASON: Record<CloseReason, string> = {
 
 function Card({ p, now }: { p: PositionView; now: number | null }) {
   const intent = useIntent();
+  const live = useLiveCtx(p.coin);
+  const markets = useMarkets();
+  const spot = live?.mark ?? markets.data?.find((m) => m.coin === p.coin)?.mark ?? null;
+  // At the very end there is still a range to show.
+  const left = now === null ? NaN : Math.max(yearsBetween(now, Date.parse(p.expiry)), 1e-6);
   const busy = intent.isPending || p.status === 'closing';
   const send = (action: 'close' | 'resync') =>
     intent.mutate({ action, coin: p.coin, dex: p.dex, kind: p.kind, strike: decimal(p.strike), expiry: Math.floor(Date.parse(p.expiry) / 1000), budget: decimal(p.budgetUsd, 2), maxSizeX: '1' });
@@ -53,6 +59,18 @@ function Card({ p, now }: { p: PositionView; now: number | null }) {
           </dd>
         </div>
       </dl>
+      <PayoffRays
+        variant="mini"
+        kind={p.kind}
+        coin={p.coin}
+        spot={spot ?? NaN}
+        strike={p.strike}
+        size={p.q}
+        budget={p.budgetUsd}
+        sigmaSqrtT={p.sigmaUsed * Math.sqrt(left)}
+        status={(spot === null && !markets.isError) || now === null ? 'loading' : undefined}
+        className={styles.rays}
+      />
       <div className={styles.used}>
         <p>
           Budget used <b className="mono">{fmtPct(Math.max(0, p.lossUsd / p.budgetUsd), 0, false)}</b> of {fmtUsd(p.budgetUsd, 0)}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callPrice, d1d2, hedgeTarget, normCdf, normPdf, payoff, payoffCurve, putPrice, unitPrice, yearsBetween, MS_PER_YEAR } from '../src';
+import { breakevens, callPrice, d1d2, hedgeTarget, KINDS, normCdf, normPdf, optionSize, payoffAtExpiry, putPrice, unitPrice, yearsBetween, MS_PER_YEAR } from '../src';
 
 describe('normal distribution', () => {
   it('known values', () => {
@@ -83,21 +83,43 @@ describe('Black-Scholes', () => {
   });
 });
 
-describe('payoff', () => {
+describe('payoffAtExpiry', () => {
   it('each product', () => {
-    expect(payoff('up', 2, 100, 10, 110)).toBe(10);
-    expect(payoff('up', 2, 100, 10, 90)).toBe(-10);
-    expect(payoff('down', 2, 100, 10, 90)).toBe(10);
-    expect(payoff('down', 2, 100, 10, 110)).toBe(-10);
-    expect(payoff('both', 2, 100, 10, 90)).toBe(10);
-    expect(payoff('both', 2, 100, 10, 110)).toBe(10);
-    expect(payoff('both', 2, 100, 10, 100)).toBe(-10);
+    expect(payoffAtExpiry('up', 2, 100, 10, 110)).toBe(10);
+    expect(payoffAtExpiry('up', 2, 100, 10, 90)).toBe(-10);
+    expect(payoffAtExpiry('down', 2, 100, 10, 90)).toBe(10);
+    expect(payoffAtExpiry('down', 2, 100, 10, 110)).toBe(-10);
+    expect(payoffAtExpiry('both', 2, 100, 10, 90)).toBe(10);
+    expect(payoffAtExpiry('both', 2, 100, 10, 110)).toBe(10);
+    expect(payoffAtExpiry('both', 2, 100, 10, 100)).toBe(-10);
   });
-  it('curve has the requested samples and ends', () => {
-    const c = payoffCurve('both', 2, 100, 10, 80, 120, 5);
-    expect(c.map((p) => p.x)).toEqual([80, 90, 100, 110, 120]);
-    expect(c.map((p) => p.y)).toEqual([30, 10, -10, 10, 30]);
-    expect(payoffCurve('up', 1, 1, 1, 0, 2)).toHaveLength(81);
+
+  it('matches the control example', () => {
+    const S = 59_450;
+    const B = 100;
+    const i = { S, K: S, T: 7 / 365, sigma: 0.56 };
+    const q = Object.fromEntries(KINDS.map((k) => [k, optionSize(B, unitPrice(k, i))])) as Record<(typeof KINDS)[number], number>;
+    expect(q.up).toBeCloseTo(0.0543821, 7);
+    expect(q.down).toBeCloseTo(0.0543821, 7);
+    expect(q.both).toBeCloseTo(0.0271911, 7);
+    expect(breakevens('up', q.up, S, B)[0]).toBeCloseTo(61_288.84, 2);
+    expect(breakevens('down', q.down, S, B)[0]).toBeCloseTo(57_611.16, 2);
+    expect(breakevens('both', q.both, S, B)[0]).toBeCloseTo(55_772.32, 2);
+    expect(breakevens('both', q.both, S, B)[1]).toBeCloseTo(63_127.68, 2);
+    const rows: [number, number, number, number][] = [
+      [52_316, -100, 287.96, 93.98],
+      [54_694, -100, 158.64, 29.32],
+      [56_477.5, -100, 61.65, -19.17],
+      [59_450, -100, -100, -100],
+      [62_422.5, 61.65, -100, -19.17],
+      [64_206, 158.64, -100, 29.32],
+      [66_584, 287.96, -100, 93.98],
+    ];
+    for (const [x, up, down, both] of rows) {
+      expect(Math.abs(payoffAtExpiry('up', q.up, S, B, x) - up)).toBeLessThanOrEqual(0.01);
+      expect(Math.abs(payoffAtExpiry('down', q.down, S, B, x) - down)).toBeLessThanOrEqual(0.01);
+      expect(Math.abs(payoffAtExpiry('both', q.both, S, B, x) - both)).toBeLessThanOrEqual(0.01);
+    }
   });
 });
 

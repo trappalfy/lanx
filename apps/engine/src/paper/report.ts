@@ -1,5 +1,5 @@
 /** Replication report of the paper run: result of each position against the value of the option it copies. `pnpm report > out.md` */
-import { KINDS, payoff, sigmaFor, unitPrice, yearsBetween, type Kind } from '@lanx/core';
+import { KINDS, payoffAtExpiry, sigmaFor, unitPrice, yearsBetween, type Kind } from '@lanx/core';
 import { actions, and, asc, connect, eq, isNotNull, positions, sql, volSurfaces } from '@lanx/db';
 import { loadEnv } from '../env';
 
@@ -23,7 +23,7 @@ const list = rows.map((p) => {
   const surface = surfaces.get(p.coin);
   // What the option would be worth now at the volatility in force; at expiry this is the payoff.
   const sigma = (left > 0 && p.status !== 'closed' && surface && sigmaFor(surface, end, p.strike / S, p.expiry.getTime(), env.cfg)?.sigma) || p.sigmaUsed;
-  const model = left > 0 ? p.qInitial * unitPrice(p.kind, { S, K: p.strike, T: left, sigma }) - p.budgetUsd : payoff(p.kind, p.qInitial, p.strike, p.budgetUsd, S);
+  const model = left > 0 ? p.qInitial * unitPrice(p.kind, { S, K: p.strike, T: left, sigma }) - p.budgetUsd : payoffAtExpiry(p.kind, p.qInitial, p.strike, p.budgetUsd, S);
   return {
     ...p,
     err: (p.pnlUsd - model) / p.budgetUsd, model: model / p.budgetUsd, pnl: p.pnlUsd / p.budgetUsd, hours: (end - (p.openedAt as Date).getTime()) / 3_600_000,

@@ -41,7 +41,8 @@ const csp = [
 
 const config: NextConfig = {
   transpilePackages: ['@lanx/core', '@lanx/feeds', '@lanx/db'],
-  pageExtensions: ['ts', 'tsx', 'mdx'],
+  // page.dev.tsx files exist only while developing.
+  pageExtensions: ['ts', 'tsx', 'mdx', ...(dev ? ['dev.tsx'] : [])],
   poweredByHeader: false,
   agentRules: false,
   serverExternalPackages: ['postgres', 'pino-pretty'],

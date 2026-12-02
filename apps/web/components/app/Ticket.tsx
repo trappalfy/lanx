@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useAccount } from 'wagmi';
-import { budgetPresets, DEFAULT_CONFIG, KINDS, ERR, type Kind } from '@lanx/core';
-import { MiniPayoff, PayoffChart } from '@/components/payoff/PayoffChart';
+import { budgetPresets, DEFAULT_CONFIG, KINDS, ERR, yearsBetween, type Kind } from '@lanx/core';
+import { KindIcon } from '@/components/payoff/KindIcon';
+import { PayoffRays } from '@/components/payoff/PayoffRays';
 import { useEngineStatus } from '@/components/site/EngineStatus';
 import { GAP } from '@/lib/copy';
 import { fmtPct, fmtPx, fmtSize, fmtUsd } from '@/lib/format';
@@ -17,7 +18,7 @@ import styles from './ticket.module.css';
 
 const LABEL: Record<Kind, string> = { up: 'Up', down: 'Down', both: 'Both' };
 
-export function Ticket({ model }: { model: TicketModel }) {
+export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: { price: number; pnl: number } | null) => void }) {
   const { kind, budget, m, expiryId, set } = useTicket();
   const [text, setText] = useState(String(budget));
   const { isConnected } = useAccount();
@@ -28,7 +29,7 @@ export function Ticket({ model }: { model: TicketModel }) {
   const positions = usePositions();
   const onboarding = useOnboardingState(paper);
   const intent = useIntent();
-  const { market, S, K, quote, sig, expiry } = model;
+  const { market, S, K, quote, sig, expiry, now } = model;
 
   const setBudget = (b: number) => {
     set({ budget: b });
@@ -105,7 +106,7 @@ export function Ticket({ model }: { model: TicketModel }) {
       <div className={styles.seg} role="group" aria-label="Product">
         {KINDS.map((k) => (
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => set({ kind: k })}>
-            <MiniPayoff kind={k} w={26} h={14} />
+            <KindIcon kind={k} w={26} h={14} />
             {LABEL[k]}
           </button>
         ))}
@@ -179,10 +180,20 @@ export function Ticket({ model }: { model: TicketModel }) {
       </div>
 
       <div className={styles.chart}>
-        {quote && S !== null && K !== null ? (
-          <PayoffChart kind={kind} S={S} K={K} q={quote.q} budget={budget} breakevens={quote.breakevens} height={150} label={`${market?.symbol} ${LABEL[kind]} payoff at expiry`} />
+        {model.volError && !quote ? (
+          <p className={styles.note}>No volatility data for this market right now.</p>
         ) : (
-          <p className={styles.note}>{model.volError ? 'No volatility data for this market right now.' : 'Pricing'}</p>
+          <PayoffRays
+            kind={kind}
+            coin={market?.coin ?? ''}
+            spot={S ?? NaN}
+            strike={K ?? NaN}
+            size={quote?.q ?? NaN}
+            budget={budget}
+            sigmaSqrtT={sig && expiry && now !== null ? sig.sigma * Math.sqrt(yearsBetween(now, expiry.ts)) : NaN}
+            status={quote && quote.q > 0 && Number.isFinite(quote.q) ? undefined : 'loading'}
+            onHover={onHover}
+          />
         )}
       </div>
 

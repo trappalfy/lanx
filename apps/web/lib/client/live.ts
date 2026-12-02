@@ -101,14 +101,16 @@ export function useNow(ms = 1000): number | null {
   return now;
 }
 
-export function useReducedMotion(): boolean {
+export function useMedia(query: string): boolean {
   const [v, set] = useState(false);
   useEffect(() => {
-    const m = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const m = window.matchMedia(query);
     set(m.matches);
     const on = () => set(m.matches);
     m.addEventListener('change', on);
     return () => m.removeEventListener('change', on);
-  }, []);
+  }, [query]);
   return v;
 }
+
+export const useReducedMotion = () => useMedia('(prefers-reduced-motion: reduce)');

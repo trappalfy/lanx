@@ -1,6 +1,5 @@
 .card {
   width: 100%;
-  max-width: 440px;
   padding: 22px 22px 8px;
   border-radius: 22px;
   background: rgba(11, 48, 42, 0.6);
@@ -81,16 +80,20 @@
   background: rgba(151, 252, 228, 0.16);
   color: var(--mint);
 }
+.chart {
+  z-index: 1;
+  margin-top: 14px;
+}
 .body {
   position: relative;
   z-index: 1;
   display: block;
-  margin: 18px -8px 0;
+  margin: 0 -8px;
   padding: 0 8px 12px;
   border-radius: 14px;
 }
 .rows {
-  margin-top: 14px;
+  margin-top: 6px;
   font-size: 14px;
 }
 .rows div {

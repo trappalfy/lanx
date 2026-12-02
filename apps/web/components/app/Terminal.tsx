@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { KINDS, type Kind } from '@lanx/core';
 import { fmtPct, fmtPx } from '@/lib/format';
@@ -26,6 +26,7 @@ export function Terminal() {
   const params = useSearchParams();
   const { coin, kind, expiryId, view, sheet, set } = useTicket();
   const model = useTicketModel();
+  const [probe, setProbe] = useState<number | null>(null);
 
   // Links from the site carry the ticket: /app?m=BTC&k=both&d=7&b=100
   useEffect(() => {
@@ -59,7 +60,7 @@ export function Terminal() {
             <p className={`mono ${change !== null && change < 0 ? 'num-down' : 'num-up'}`}>{fmtPct(change)}</p>
           </header>
           <div className={styles.chart}>
-            {model.market && <PriceChart coin={model.market.coin} decimals={decimalsOf(model.market.mark)} strike={model.K} breakevens={model.quote?.breakevens ?? []} expiry={model.expiry?.ts ?? null} expiryId={expiryId} />}
+            {model.market && <PriceChart coin={model.market.coin} decimals={decimalsOf(model.market.mark)} strike={model.K} breakevens={model.quote?.breakevens ?? []} expiry={model.expiry?.ts ?? null} expiryId={expiryId} probe={probe} />}
           </div>
         </div>
         <div className={`glass ${styles.gridBox}`}>
@@ -71,7 +72,7 @@ export function Terminal() {
         <button type="button" className={styles.grip} onClick={() => set({ sheet: false })} aria-label="Close ticket">
           <i />
         </button>
-        <Ticket model={model} />
+        <Ticket model={model} onHover={(p) => setProbe(p?.price ?? null)} />
       </div>
       <button type="button" className={styles.scrim} data-open={sheet} aria-label="Close ticket" tabIndex={-1} onClick={() => set({ sheet: false })} />
 
