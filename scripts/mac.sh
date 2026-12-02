@@ -140,7 +140,7 @@ V
 }
 
 status() {
-  for j in $jobs; do printf '%-9s %s\n' "$j" "$(loaded $j && { launchctl print "$domain/fun.lanx.$j" | awk '/^\tstate =/{print $3; exit}'; } || echo off)"; done
+  for j in $jobs; do printf '%-9s %s\n' "$j" "$(loaded $j && { launchctl print "$domain/fun.lanx.$j" | awk '/^\tstate =/{print ($3 == "not" ? "waiting for its time" : $3); exit}'; } || echo off)"; done
   curl -fsS -m 10 http://127.0.0.1:3100/api/status 2>/dev/null && echo || echo "the site does not answer"
 }
 
