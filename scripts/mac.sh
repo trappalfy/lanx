@@ -176,8 +176,10 @@ V
 restart_with() { # the two engines and the site, so that none of them keeps the old settings
   for j in watch engine-a engine-b web; do stop $j; done
   "$@"
-  for j in engine-a web engine-b watch; do start $j; done
+  # The second engine waits: two of them would make the tables of a new database at once.
+  for j in engine-a web; do start $j; done
   for _ in $(seq 1 60); do curl -fsS -m 5 http://127.0.0.1:3100/api/status 2>/dev/null | grep -q "\"mode\":\"$mode\"" && break; sleep 2; done
+  for j in engine-b watch; do start $j; done
   status
 }
 
