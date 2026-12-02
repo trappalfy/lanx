@@ -13,7 +13,7 @@ async function getJson<T>(url: string): Promise<T> {
   return (await r.json()) as T;
 }
 
-export function useMarkets(refetchMs = 6000) {
+export function useMarkets(refetchMs = 10_000) {
   return useQuery({
     queryKey: ['markets'],
     queryFn: () => getJson<{ markets: Market[] }>('/api/markets').then((d) => d.markets),
@@ -36,8 +36,8 @@ export function useListVols() {
   return useQuery({
     queryKey: ['vols'],
     queryFn: () => getJson<{ vols: Record<string, ListVol> }>('/api/vols').then((d) => d.vols),
-    refetchInterval: 30_000,
-    staleTime: 20_000,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
 }
 

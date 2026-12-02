@@ -15,6 +15,13 @@
       "when": 1796211870229,
       "tag": "0001_calm_tarantula",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796246801442,
+      "tag": "0002_fee_pending",
+      "breakpoints": true
     }
   ]
 }

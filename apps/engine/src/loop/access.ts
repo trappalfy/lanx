@@ -3,7 +3,7 @@ import { ERR, isAllowed, type Allowlist } from '@lanx/core';
 interface AccessDeps {
   live: boolean;
   allow: Allowlist;
-  keyWorks: (user: string) => boolean;
+  keyWorks: (user: string) => Promise<boolean>;
   feeApproved: (user: string) => Promise<boolean>;
 }
 
@@ -12,7 +12,7 @@ export function makeMayOpen(d: AccessDeps): (user: string) => Promise<string | n
   return async (user) => {
     if (!d.live) return null;
     if (!isAllowed(d.allow, user)) return ERR.closedTest;
-    if (!d.keyWorks(user)) return 'Enable trading first.';
+    if (!(await d.keyWorks(user))) return 'Enable trading first.';
     return (await d.feeApproved(user)) ? null : 'Approve the Lanx fee first.';
   };
 }

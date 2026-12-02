@@ -29,9 +29,13 @@ async function readStatus(): Promise<EngineStatusView> {
   };
 }
 
-export function getEngineStatus(): Promise<EngineStatusView> {
-  return cached('status', 3000, () => readStatus().catch(() => ({ state: 'offline' as const, mode: 'paper' as const, heartbeatAt: null, openPositions: 0 })));
-}
+const status = (key: string, ttlMs: number) =>
+  cached(key, ttlMs, () => readStatus().catch(() => ({ state: 'offline' as const, mode: 'paper' as const, heartbeatAt: null, openPositions: 0 })));
+
+export const getEngineStatus = (): Promise<EngineStatusView> => status('status', 3000);
+
+/** For the monitor, which asks rarely: an old answer must not hide an engine that just stopped. */
+export const getEngineHealth = (): Promise<EngineStatusView> => status('health', 250);
 
 const contract = () => process.env.LEDGER_CONTRACT || null;
 const chainId = () => Number(process.env.ELYSIUM_CHAIN_ID) || 99901;

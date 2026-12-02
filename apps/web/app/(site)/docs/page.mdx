@@ -1,3 +1,5 @@
+import { facts } from '@/lib/server/facts';
+
 export const metadata = {
   title: 'Docs',
   description: 'How Lanx prices options, hedges them with perps, protects the budget, charges fees and proves what it did.',
@@ -86,7 +88,11 @@ A very fast gap can push a loss a little past your budget. Prices can jump betwe
 
 <h2 id="fees">Fees</h2>
 
-Lanx charges 0.05% of each order the engine places: opening, rebalancing, resizing and closing. It is collected with Hyperliquid's builder fee mechanism, which you approve once, and you can see it in your fills.
+<p>
+  {facts.fee
+    ? `Lanx charges ${facts.fee} of each order the engine places: opening, rebalancing, resizing and closing. It is collected with Hyperliquid's builder fee mechanism, which you approve once, and you can see it in your fills.`
+    : 'Lanx takes no fee right now.'}
+</p>
 
 Hyperliquid's own trading fees and funding apply as usual, and they count toward your result and toward the floor.
 
@@ -118,12 +124,12 @@ Nothing here is financial advice. Lanx is software. Options carry risk, includin
 
 <h2 id="ledger-and-verification">Ledger and verification</h2>
 
-Everything the engine does, with every position it opens, resizes or closes, is written into a batch. A batch is serialized as canonical JSON (RFC 8785), hashed with keccak-256 and the hash is sent to the `LanxLedger` contract on Elysium every 10 minutes.
+Everything the engine does, with every position it opens, resizes or closes, is written into a batch. A batch is serialized as canonical JSON (RFC 8785), and hashed with keccak-256.{facts.anchored ? ' The hash is sent to the LanxLedger contract on Elysium every 10 minutes.' : ''}
 
 To check a batch:
 
 1. Open [the ledger](/app/ledger) and download the JSON of a batch.
 2. Compute keccak-256 of the file exactly as downloaded, without changing a byte.
-3. Compare the result with the `root` in the contract's `Anchored` event for that batch id.
+3. Compare the result with {facts.anchored ? "the root in the contract's Anchored event for that batch id" : 'the hash of that batch on the ledger page'}.
 
 The JSON carries the actions of the engine: the position, the market, the mark price, the hedge before and after, the fill and the fees. Addresses are included, because they are public on Hyperliquid anyway. Keys and signatures are not.

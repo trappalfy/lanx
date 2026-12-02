@@ -3,10 +3,12 @@ import { migrate } from '@lanx/db/migrate';
 import { loadBuilderApproval } from '@lanx/feeds';
 import { makeAlerts } from './alerts';
 import { loadEnv } from './env';
+import { Watchdog } from './health';
 import { Feed } from './hl/feed';
+import { Limiter } from './hl/limiter';
 import { liveExecutor } from './hl/live';
 import { paperExecutor } from './hl/paper';
-import { Agents } from './keys/agents';
+import { Agents, dbAgents } from './keys/agents';
 import { Vault } from './keys/vault';
 import { becomeLeader } from './leader';
 import { makeAnchor } from './ledger/anchor';
@@ -20,6 +22,8 @@ import { VolService } from './vol/service';
 const env = loadEnv();
 const alert = makeAlerts(env.alertWebhook);
 const { db, sql } = connect(env.databaseUrl, 10);
+const limiter = new Limiter(env.hlWeight);
+const hl = { now: { baseUrl: env.hlApi, meter: limiter.at('now') }, user: { baseUrl: env.hlApi, meter: limiter.at('user') }, later: { baseUrl: env.hlApi, meter: limiter.at('later') } };
 
 let quitting = false;
 const cleanup: (() => Promise<void> | void)[] = [];
@@ -38,32 +42,39 @@ process.on('unhandledRejection', (e) => log('error', 'unhandled rejection', { er
 await migrate(db);
 cleanup.push(await becomeLeader(sql, () => void quit(1, 'leadership lost')));
 
-const feed = new Feed(env.hlWs, env.hlApi);
+const feed = new Feed(env.hlWs, hl);
 await feed.start();
 cleanup.push(() => feed.stop());
 
-const vol = new VolService(db, feed, env.cfg, { hl: env.hlApi, derive: env.deriveApi });
+const vol = new VolService(db, feed, env.cfg, { hl: hl.user, hlLater: hl.later, derive: env.deriveApi });
 cleanup.push(() => vol.stop());
 
 let engine: Engine | null = null;
 const vault = env.encKey ? new Vault(env.encKey, env.encKeyVersion, env.oldEncKeys) : null;
-const agents = vault ? new Agents(db, vault, env.cfg, env.hlApi, alert, (u) => engine?.hasOpen(u) ?? false) : null;
+const agents = vault ? new Agents(dbAgents(db), vault, env.cfg, hl.user, alert, (u) => engine?.hasOpen(u) ?? false, hl.later) : null;
 const live = env.mode === 'live';
 
 const exec =
   live && agents
-    ? liveExecutor({ apiUrl: env.hlApi, network: env.network, cfg: env.cfg, builder: env.builder, builderFeeF: env.builderFeeF, signer: (u) => agents.signer(u) })
+    ? liveExecutor({ apiUrl: env.hlApi, network: env.network, cfg: env.cfg, builder: env.builder, builderFeeF: env.builderFeeF, signer: (u) => agents.signer(u), limiter, keyRefused: (u) => agents.suspect(u) })
     : paperExecutor(env.cfg.lanxFee);
 
+/** A process that runs but no longer works is ended, and the host starts it again. */
+const watchdog = new Watchdog(90_000, () => {
+  log('error', 'nothing has moved for 90 seconds');
+  setTimeout(() => process.exit(1), 5000);
+  void alert('watchdog', 'the engine stopped responding and is being restarted').finally(() => process.exit(1));
+});
+
 engine = new Engine({
-  env, db, feed, vol, exec, alert,
+  env, db, feed, vol, exec, alert, limiter, alive: () => watchdog.alive(),
   store: dbStore(db),
   keyValidUntil: (u) => (live && agents ? agents.validUntil(u) : null),
   mayOpen: makeMayOpen({
     live,
     allow: env.allow,
-    keyWorks: (u) => agents !== null && agents.usable(u, Date.now()) !== null,
-    feeApproved: async (u) => env.builderFeeF === 0 || (env.builder !== null && (await loadBuilderApproval(u, env.builder, { baseUrl: env.hlApi })) >= env.builderFeeF / 1e5 - 1e-12),
+    keyWorks: async (u) => agents !== null && (await agents.ensure(u)),
+    feeApproved: async (u) => env.builderFeeF === 0 || (env.builder !== null && (await loadBuilderApproval(u, env.builder, hl.user)) >= env.builderFeeF / 1e5 - 1e-12),
   }),
 });
 
@@ -76,6 +87,9 @@ if (agents) {
 void vol.run(() => (engine as Engine).coins()).catch((e) => log('error', 'volatility loop ended', { err: errText(e) }));
 await engine.start();
 cleanup.push(() => (engine as Engine).stop());
+watchdog.start();
+cleanup.push(() => watchdog.stop());
+await alert('started', `started, ${env.mode}, ${engine.book.size} open`);
 
 const anchor =
   live && env.ledgerContract && env.ledgerSignerKey && env.elysiumRpc

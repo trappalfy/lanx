@@ -1,10 +1,10 @@
 import { recoverTypedDataAddress } from 'viem';
-import { checkIntent, ERR, intentTypedData, isAllowed, quote, sigmaFor, sizeDrifted, yearsBetween, type LanxIntent } from '@lanx/core';
+import { checkIntent, ERR, intentTypedData, isAllowed, quote, sigmaFor, yearsBetween, type LanxIntent } from '@lanx/core';
 import { and, count, eq, gt, intents, ne, positions, sum } from '@lanx/db';
 import { allowlist, getMarket, serverConfig } from '@/lib/server/data';
 import { getDb } from '@/lib/server/db';
 import { getEngineStatus } from '@/lib/server/engine';
-import { fail, json, sessionAddress } from '@/lib/server/session';
+import { fail, json, readJson, sessionAddress } from '@/lib/server/session';
 import { getSurface } from '@/lib/server/surfaces';
 
 const PER_MINUTE = 5;
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (!address) return fail(401, 'Sign in first.');
   const db = getDb();
   if (!db) return fail(503, 'Trading is not available yet.');
-  const b = (await req.json().catch(() => null)) as { intent?: LanxIntent; chainId?: number; signature?: `0x${string}` } | null;
+  const b = (await readJson(req)) as { intent?: LanxIntent; chainId?: number; signature?: `0x${string}` } | null;
   if (!b?.intent || !b.signature || !Number.isInteger(b.chainId)) return fail(400, 'Bad request.');
   const i = b.intent;
   const chainId = b.chainId as number;
@@ -32,6 +32,7 @@ export async function POST(req: Request) {
     const status = await getEngineStatus();
     if (status.state === 'offline') return fail(503, 'The engine is offline. Try again later.');
     if (status.state === 'paused') return fail(503, 'New positions are paused for now. Open positions are still managed.');
+    if (status.openPositions >= serverConfig.maxOpenPositions) return fail(503, ERR.full);
     const m = await getMarket(i.coin);
     if (!m) return fail(400, 'This market is not available.');
     const surface = await getSurface(i.coin);
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
     if (!sig) return fail(503, 'No volatility data for this market right now.');
     const q = quote({ kind: i.kind, S: m.mark, K, T: yearsBetween(now, expiry), sigma: sig.sigma, budget: Number(i.budget), market: m }, serverConfig);
     if (q.error) return fail(400, q.error.message);
-    if (sizeDrifted(Number(i.maxSizeX), q.sizeX, serverConfig.maxSizeDrift)) return fail(409, ERR.moved);
+    // The engine compares the size with a live price; the one here may be some seconds old.
     const [total] = await db.select({ s: sum(positions.budgetUsd) }).from(positions).where(and(ne(positions.status, 'closed'), eq(positions.paper, status.mode === 'paper')));
     if (Number(total?.s ?? 0) + Number(i.budget) > serverConfig.maxTotalOpenBudgetUsd) return fail(400, 'The service is at its open budget limit. Try later.');
   }

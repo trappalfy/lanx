@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { DISCLAIMER } from '@/lib/copy';
+import { facts } from '@/lib/server/facts';
 import { site } from '@/lib/site';
 import { EngineStatus } from './EngineStatus';
 import styles from './footer.module.css';
@@ -27,7 +28,7 @@ export function Footer() {
           Lanx
         </p>
         <div className={styles.bottom}>
-          <p>Built on Hyperliquid. Anchored on Elysium.</p>
+          <p>{facts.anchored ? 'Built on Hyperliquid. Anchored on Elysium.' : 'Built on Hyperliquid.'}</p>
           <EngineStatus />
           <p className={styles.disc}>{DISCLAIMER}</p>
         </div>

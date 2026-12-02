@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAccount, useSignTypedData } from 'wagmi';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { approveAgentTypedData, approveBuilderFeeTypedData, loadAgents, loadBuilderApproval, sendUserAction } from '@lanx/feeds';
-import { fmtUsd } from '@/lib/format';
+import { fmtPct, fmtUsd } from '@/lib/format';
 import { toast } from '@/lib/client/toasts';
 import { api, useHlAccount, useOnboarding, useSession, useSignIn, useSignedIn } from '@/lib/client/trade';
 
@@ -17,7 +17,7 @@ export interface OnboardingStep {
 const STEPS: Record<OnboardingStep['id'], OnboardingStep> = {
   signin: { id: 'signin', label: 'Sign in', hint: 'One signature to prove the wallet is yours. It does not move funds.' },
   agent: { id: 'agent', label: 'Enable trading', hint: 'Approve a Lanx trading key on Hyperliquid. You can revoke it any time.' },
-  fee: { id: 'fee', label: 'Approve fee', hint: 'Allow Lanx to charge up to 0.05% per order.' },
+  fee: { id: 'fee', label: 'Approve fee', hint: 'Allow Lanx to charge its fee on each order.' },
   usdc: { id: 'usdc', label: 'Add USDC', hint: 'Deposit USDC to your Hyperliquid account to start.' },
 };
 
@@ -51,7 +51,7 @@ export function useOnboardingState(paper: boolean) {
   let next: OnboardingStep | null = null;
   if (address && !signedIn && !me.isPending) next = STEPS.signin;
   else if (live && onHl.data && !onHl.data.agentOk) next = STEPS.agent;
-  else if (live && onHl.data && !onHl.data.feeOk) next = STEPS.fee;
+  else if (live && onHl.data && !onHl.data.feeOk) next = { ...STEPS.fee, hint: `Allow Lanx to charge up to ${fmtPct(ob.data?.fee ?? 0, 2, false)} per order.` };
   else if (live && onHl.data && account.data && account.data.freeUsdc < 1) next = { ...STEPS.usdc, hint: `Free now: ${fmtUsd(account.data.freeUsdc)}. ${STEPS.usdc.hint}` };
 
   /** Asks for a key, waits for the engine to make it, then the wallet approves it. A key that was ever approved is not offered again. */

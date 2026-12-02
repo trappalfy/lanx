@@ -9,8 +9,19 @@ export class HttpError extends Error {
   }
 }
 
+/** Keeps requests under the weight Hyperliquid allows per minute. */
+export interface Meter {
+  /** Resolves when a request of this weight may go. */
+  take(weight: number): Promise<void>;
+  /** What a long answer cost on top. */
+  add(weight: number): void;
+  /** Hyperliquid answered 429. */
+  refused(): void;
+}
+
 export interface FetchOpts {
   baseUrl?: string;
+  meter?: Meter;
   timeoutMs?: number;
   retries?: number;
   /** Passed through to fetch; lets the web app use its own caching. */
@@ -21,6 +32,7 @@ async function post<T>(url: string, body: unknown, o: FetchOpts = {}): Promise<T
   const retries = o.retries ?? 2;
   let last: unknown;
   for (let n = 0; n <= retries; n++) {
+    await o.meter?.take(infoWeight((body as { type?: unknown }).type));
     try {
       const r = await fetch(url, {
         ...o.init,
@@ -33,6 +45,7 @@ async function post<T>(url: string, body: unknown, o: FetchOpts = {}): Promise<T
       return (await r.json()) as T;
     } catch (e) {
       last = e;
+      if (e instanceof HttpError && e.status === 429) o.meter?.refused();
       if (e instanceof HttpError && e.status < 500 && e.status !== 429) break;
       await new Promise((res) => setTimeout(res, 400 * (n + 1)));
     }
@@ -40,9 +53,23 @@ async function post<T>(url: string, body: unknown, o: FetchOpts = {}): Promise<T
   throw last;
 }
 
+const LIGHT = new Set(['l2Book', 'allMids', 'clearinghouseState', 'orderStatus', 'spotClearinghouseState', 'exchangeStatus']);
+
+/** Weight of an info request before its answer is known. */
+export const infoWeight = (type: unknown): number => (LIGHT.has(type as string) ? 2 : type === 'userRole' ? 60 : 20);
+
+/** Long lists cost more: one per 60 candles, one per 20 fills or funding payments. */
+export function answerWeight(type: unknown, answer: unknown): number {
+  if (!Array.isArray(answer)) return 0;
+  if (type === 'candleSnapshot') return Math.floor(answer.length / 60);
+  return type === 'userFillsByTime' || type === 'userFunding' ? Math.floor(answer.length / 20) : 0;
+}
+
 /** Read-only Hyperliquid request. */
-export function hlInfo<T>(body: Record<string, unknown>, o: FetchOpts = {}): Promise<T> {
-  return post<T>(`${o.baseUrl ?? HL_API}/info`, body, o);
+export async function hlInfo<T>(body: Record<string, unknown>, o: FetchOpts = {}): Promise<T> {
+  const out = await post<T>(`${o.baseUrl ?? HL_API}/info`, body, o);
+  o.meter?.add(answerWeight(body.type, out));
+  return out;
 }
 
 export type MarginMode = 'cross' | 'noCross' | 'strictIsolated';

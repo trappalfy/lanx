@@ -16,13 +16,17 @@ export function LedgerView() {
   const q = useQuery({ queryKey: ['ledger'], queryFn: () => api<LedgerSummary>('/api/ledger?limit=50'), refetchInterval: 30_000 });
   const a = useQuery({ queryKey: ['actions', position], queryFn: () => api<{ actions: ActionView[] }>(`/api/actions?position=${position}`).then((d) => d.actions), enabled: !!position, refetchInterval: 15_000 });
   const rows = q.data?.batches ?? [];
+  const anchored = !!q.data?.contract;
 
   return (
     <div className={styles.page}>
       <h1 className="display">
         Every move, <em>on the record.</em>
       </h1>
-      <p className={styles.intro}>The engine writes every open, resize and close into a batch. Each batch is hashed and anchored on Elysium, so anyone can check that what we show is what happened.</p>
+      <p className={styles.intro}>
+        The engine writes every open, resize and close into a batch.{' '}
+        {anchored ? 'Each batch is hashed and anchored on Elysium, so anyone can check that what we show is what happened.' : 'Each batch is hashed, and anyone can download it.'}
+      </p>
 
       {position && (
         <section className={styles.section}>
@@ -77,7 +81,7 @@ export function LedgerView() {
           )}
         </div>
         {rows.length === 0 ? (
-          <p className={styles.empty}>{q.isPending ? 'Loading batches' : 'Ledger opens at launch'}</p>
+          <p className={styles.empty}>{q.isPending ? 'Loading batches' : 'No batches yet'}</p>
         ) : (
           <div className={styles.scroll}>
             <table className={styles.table}>
@@ -87,7 +91,7 @@ export function LedgerView() {
                   <th scope="col">Time, UTC</th>
                   <th scope="col">Actions</th>
                   <th scope="col">Hash</th>
-                  <th scope="col">Elysium</th>
+                  {anchored && <th scope="col">Elysium</th>}
                   <th scope="col">JSON</th>
                 </tr>
               </thead>
@@ -98,17 +102,19 @@ export function LedgerView() {
                     <td>{time(b.createdAt)}</td>
                     <td>{b.actions}</td>
                     <td title={b.root}>{shortHash(b.root)}</td>
-                    <td>
-                      {b.txHash ? (
-                        <a href={txUrl(b.txHash)} target="_blank" rel="noreferrer">
-                          {shortHash(b.txHash)}
-                        </a>
-                      ) : b.paper ? (
-                        'Paper, not anchored'
-                      ) : (
-                        'Waiting'
-                      )}
-                    </td>
+                    {anchored && (
+                      <td>
+                        {b.txHash ? (
+                          <a href={txUrl(b.txHash)} target="_blank" rel="noreferrer">
+                            {shortHash(b.txHash)}
+                          </a>
+                        ) : b.paper ? (
+                          'Paper, not anchored'
+                        ) : (
+                          'Waiting'
+                        )}
+                      </td>
+                    )}
                     <td>
                       <a href={`/api/ledger/${b.id}.json`} download>
                         Download JSON
@@ -132,9 +138,13 @@ export function LedgerView() {
               <code>cast keccak &quot;$(cat lanx-batch-1.json)&quot;</code>
             </pre>
           </li>
-          <li>
-            Compare the result with <code>root</code> in the <code>Anchored</code> event of LanxLedger for that batch id on Elysium.
-          </li>
+          {anchored ? (
+            <li>
+              Compare the result with <code>root</code> in the <code>Anchored</code> event of LanxLedger for that batch id on Elysium.
+            </li>
+          ) : (
+            <li>Compare the result with the hash of that batch in the table above.</li>
+          )}
         </ol>
       </section>
     </div>

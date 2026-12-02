@@ -23,7 +23,7 @@ export function LedgerPreview() {
   return (
     <div className={styles.box}>
       {anchored.length === 0 ? (
-        <p className={styles.empty}>Ledger opens at launch</p>
+        <p className={styles.empty}>{q.data && q.data.batches.length > 0 ? 'The batches are in the ledger' : 'No batches yet'}</p>
       ) : (
         <ul className={styles.rows}>
           {anchored.map((b) => (

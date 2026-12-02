@@ -26,6 +26,8 @@ export interface Env {
   /** Tenths of a basis point. 0 is no fee: orders go out without the code and nobody approves anything. */
   builderFeeF: number;
   alertWebhook: string | null;
+  /** Request weight per minute the engine allows itself. Hyperliquid's limit is 1200 per IP, and the IP may be shared. */
+  hlWeight: number;
   ledgerContract: `0x${string}` | null;
   ledgerSignerKey: `0x${string}` | null;
   ledgerIntervalMin: number;
@@ -89,6 +91,7 @@ export function loadEnv(e: NodeJS.ProcessEnv = process.env): Env {
     builder,
     builderFeeF,
     alertWebhook: e.ALERT_WEBHOOK_URL || null,
+    hlWeight: Math.min(1200, Math.max(300, Number(e.HL_WEIGHT_PER_MIN) || 1000)),
     ledgerContract: hex(e.LEDGER_CONTRACT, 20),
     ledgerSignerKey: hex(e.LEDGER_SIGNER_KEY, 32),
     ledgerIntervalMin: Number(e.LEDGER_INTERVAL_MIN) || 10,

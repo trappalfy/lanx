@@ -2,8 +2,10 @@ import { keccak256, toBytes } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { DEFAULT_CONFIG, intentTypedData, quote, yearsBetween, type LanxIntent } from '@lanx/core';
 import type { IntentRow } from '@lanx/db';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeAlerts } from '../src/alerts';
 import { loadEnv } from '../src/env';
+import { Breaker, trouble, Watchdog } from '../src/health';
 import { isOurs, isStop, newCloid, newStopCloid } from '../src/hl/executor';
 import { readFills, sumFills, type HlFill } from '../src/hl/live';
 import { Vault } from '../src/keys/vault';
@@ -78,12 +80,101 @@ describe('env', () => {
   });
 });
 
+describe('alerts', () => {
+  const sent: { url: string; body: Record<string, unknown> }[] = [];
+  const stub = () => vi.stubGlobal('fetch', async (url: string, o: { body: string }) => (sent.push({ url, body: JSON.parse(o.body) }), new Response('{}')));
+  beforeEach(() => {
+    sent.length = 0;
+    vi.useFakeTimers({ now: T0 });
+    stub();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  it('Telegram gets the chat from the address', async () => {
+    await makeAlerts('https://api.telegram.org/bot1:x/sendMessage?chat_id=42')('a', 'hello');
+    expect(sent[0]?.body).toMatchObject({ chat_id: '42', text: 'Lanx engine: hello' });
+  });
+  it('the same thing is said once in ten minutes', async () => {
+    const alert = makeAlerts('https://x');
+    await alert('a', '1');
+    await alert('a', '2');
+    vi.advanceTimersByTime(11 * 60_000);
+    await alert('a', '3');
+    expect(sent.map((x) => x.body.text)).toEqual(['Lanx engine: 1', 'Lanx engine: 3']);
+  });
+  it('a hundred things at once become a few messages and a count', async () => {
+    const alert = makeAlerts('https://x');
+    for (let n = 0; n < 100; n++) await alert(`k${n}`, `problem ${n}`);
+    expect(sent.length).toBeLessThanOrEqual(11);
+    vi.advanceTimersByTime(11 * 60_000);
+    await alert('later', 'again');
+    expect(String(sent.at(-1)?.body.text)).toContain('again');
+    expect(sent.map((x) => String(x.body.text)).join()).toMatch(/90 more/);
+  });
+  it('a malformed address ends nothing and is not printed', async () => {
+    const out: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((s: string) => void out.push(s));
+    await makeAlerts('api.telegram.org/bot1:SECRET')('a', 'hello');
+    spy.mockRestore();
+    expect(sent).toHaveLength(0);
+    expect(out.join()).not.toContain('SECRET');
+  });
+  it('nothing secret is written to the log when it is not delivered', async () => {
+    vi.stubGlobal('fetch', async () => Promise.reject(new Error('fetch failed: https://api.telegram.org/bot1:SECRET/sendMessage')));
+    const out: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((s: string) => void out.push(s));
+    await makeAlerts('https://api.telegram.org/bot1:SECRET/sendMessage?chat_id=42')('a', 'hello');
+    spy.mockRestore();
+    expect(out.join()).not.toContain('SECRET');
+  });
+});
+
+describe('health', () => {
+  const fine = { refusals: 0, waitMs: 0, wsDownMs: 0, slow: 0, open: 50 };
+  it('is quiet when all is well', () => expect(trouble(fine)).toBeNull());
+  it('names what is wrong', () => {
+    expect(trouble({ ...fine, refusals: 3 })).toMatch(/refuses/);
+    expect(trouble({ ...fine, waitMs: 25_000 })).toMatch(/waiting/);
+    expect(trouble({ ...fine, wsDownMs: 61_000 })).toMatch(/WebSocket/);
+    expect(trouble({ ...fine, slow: 6 })).toMatch(/6 positions/);
+  });
+  it('one stuck market does not stop everyone', () => expect(trouble({ ...fine, slow: 1, open: 3 })).toBeNull());
+  it('pauses for five minutes after the last sign of trouble', () => {
+    const b = new Breaker();
+    expect(b.check('x', T0)).toBe('tripped');
+    expect(b.check('x', T0 + 60_000)).toBeNull();
+    expect(b.open(T0 + 60_000 + 299_000)).toBe(true);
+    expect(b.check(null, T0 + 60_000 + 301_000)).toBe('restored');
+    expect(b.open(T0 + 60_000 + 301_000)).toBe(false);
+  });
+});
+
+describe('watchdog', () => {
+  it('acts once when nothing has moved for too long', () => {
+    vi.useFakeTimers({ now: T0 });
+    let n = 0;
+    const w = new Watchdog(90_000, () => void n++);
+    w.start();
+    for (let k = 0; k < 10; k++) {
+      vi.advanceTimersByTime(60_000);
+      w.alive();
+    }
+    expect(n).toBe(0);
+    vi.advanceTimersByTime(300_000);
+    expect(n).toBe(1);
+    w.stop();
+    vi.useRealTimers();
+  });
+});
+
 describe('who may open', () => {
   const user = '0x00000000000000000000000000000000000000aa';
-  const d = { live: true, allow: null as ReadonlySet<string> | null, keyWorks: () => true, feeApproved: async () => true };
+  const d = { live: true, allow: null as ReadonlySet<string> | null, keyWorks: async () => true, feeApproved: async () => true };
   it('anyone with a key and the fee approved', async () => expect(await makeMayOpen(d)(user)).toBeNull());
   it('needs the key, then the fee', async () => {
-    expect(await makeMayOpen({ ...d, keyWorks: () => false })(user)).toBe('Enable trading first.');
+    expect(await makeMayOpen({ ...d, keyWorks: async () => false })(user)).toBe('Enable trading first.');
     expect(await makeMayOpen({ ...d, feeApproved: async () => false })(user)).toBe('Approve the Lanx fee first.');
   });
   it('a closed test refuses a wallet off the list before anything else', async () => {
@@ -91,7 +182,7 @@ describe('who may open', () => {
     expect(await makeMayOpen({ ...d, allow })(user)).toMatch(/closed test/);
     expect(await makeMayOpen({ ...d, allow })('0x00000000000000000000000000000000000000BB')).toBeNull();
   });
-  it('paper asks for nothing', async () => expect(await makeMayOpen({ ...d, live: false, allow: new Set(), keyWorks: () => false })(user)).toBeNull());
+  it('paper asks for nothing', async () => expect(await makeMayOpen({ ...d, live: false, allow: new Set(), keyWorks: async () => false })(user)).toBeNull());
 });
 
 describe('logs', () => {
@@ -135,9 +226,12 @@ describe('ledger', () => {
     expect(json).not.toMatch(/sig|key|nonce/i);
   });
   it('waits for an order in flight, not for an abandoned one', () => {
-    const r = (id: number, cloid: string | null, fillSz: number | null, age: number) => ({ id, cloid, fillSz, ts: new Date(T0 - age) });
+    const r = (id: number, cloid: string | null, fillSz: number | null, age: number) => ({ id, cloid, fillSz, feePending: false, ts: new Date(T0 - age) });
     expect(settledRun([r(1, null, null, 0), r(2, 'x', null, 1000), r(3, 'y', 1, 0)], T0).map((x) => x.id)).toEqual([1]);
     expect(settledRun([r(1, 'x', null, 200_000), r(2, 'y', 1, 0)], T0)).toHaveLength(2);
+    const owed = (id: number, age: number) => ({ ...r(id, 'z', 1, age), feePending: true });
+    expect(settledRun([r(1, 'x', 1, 0), owed(2, 60_000), r(3, 'y', 1, 0)], T0).map((x) => x.id)).toEqual([1]);
+    expect(settledRun([owed(2, 60 * 60_000), r(3, 'y', 1, 0)], T0)).toHaveLength(2);
   });
 });
 
@@ -186,6 +280,9 @@ describe('intents', () => {
     expect(() => check({ ...i, budget: '5' })).toThrow(/minimum budget/);
     expect(() => check(i, deps({ book: new Map([['x', position({ userAddress: user })]]) }))).toThrow(/already hold/);
     expect(() => check(i, deps({ reserved: new Map([['r', 24_950]]) }))).toThrow(/open budget limit/);
+    const others = new Map(Array.from({ length: 99 }, (_, n) => [`p${n}`, position({ id: `p${n}`, userAddress: `0x${n}`, budgetUsd: 1 })]));
+    expect(check(i, deps({ book: others })).error).toBeNull();
+    expect(() => check(i, deps({ book: others, reserved: new Map([['r', 1]]) }))).toThrow('Lanx is full right now. Try again later.');
     expect(() => check({ ...i, strike: '100000.5' })).toThrow(/price grid/);
   });
   it('a quiet market is offered only when the settings say so', () => {

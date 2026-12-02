@@ -60,6 +60,7 @@ export const ERR = {
     `You already hold ${coin} on this account. Close it first or use another wallet.`,
   closedTest: 'Lanx is in a closed test. This wallet is not on the list yet.',
   moved: 'Price moved. Review the new size.',
+  full: 'Lanx is full right now. Try again later.',
   attention: (coin: string) =>
     `Your position on ${coin} changed outside Lanx. Close it or resync.`,
   keyExpires: (d: number) => `Your trading key expires in ${d} days. Renew`,

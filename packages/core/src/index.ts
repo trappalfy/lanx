@@ -12,3 +12,4 @@ export * from './intent';
 export * from './jcs';
 export * from './surface';
 export * from './access';
+export * from './rate';

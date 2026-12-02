@@ -10,6 +10,7 @@ import { MarketsTable } from '@/components/site/MarketsTable';
 import { Products } from '@/components/site/Products';
 import { Water } from '@/components/water/Water';
 import { GAP, steps } from '@/lib/copy';
+import { facts } from '@/lib/server/facts';
 import { site } from '@/lib/site';
 import styles from './page.module.css';
 
@@ -37,7 +38,7 @@ export default function Home() {
                 How it works
               </a>
             </div>
-            <HeroMetrics className={styles.metrics} />
+            <HeroMetrics className={styles.metrics} minBudget={facts.minBudget} fee={facts.fee} />
           </div>
           <div className={styles.heroCard}>
             <HeroTicket />
@@ -118,8 +119,10 @@ export default function Home() {
             </h2>
             <div className={styles.prose}>
               <p>
-                The engine writes every open, resize and close into a batch. Each batch is hashed and anchored on Elysium, so anyone can check that what we show is
-                what happened.
+                The engine writes every open, resize and close into a batch.{' '}
+                {facts.anchored
+                  ? 'Each batch is hashed and anchored on Elysium, so anyone can check that what we show is what happened.'
+                  : 'Each batch is hashed, and anyone can download it.'}
               </p>
             </div>
           </div>
@@ -144,7 +147,7 @@ export default function Home() {
       <section id="faq" className={`${styles.section} ${styles.faq}`}>
         <div className={`wrap ${styles.faqGrid}`}>
           <h2 className={`display ${styles.h2}`}>Questions</h2>
-          <Faq />
+          <Faq fee={facts.fee} />
         </div>
       </section>
     </>

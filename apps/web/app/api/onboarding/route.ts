@@ -1,5 +1,5 @@
 import { ERR, isAllowed } from '@lanx/core';
-import { agents, and, desc, eq, inArray } from '@lanx/db';
+import { agents, and, desc, eq, inArray, sql } from '@lanx/db';
 import { allowlist, serverConfig } from '@/lib/server/data';
 import { getDb } from '@/lib/server/db';
 import { getEngineStatus } from '@/lib/server/engine';
@@ -33,6 +33,10 @@ export async function POST() {
   if (!isAllowed(allowlist, address)) return fail(403, ERR.closedTest);
   const db = getDb();
   if (!db) return fail(503, 'Trading is not available yet.');
-  await db.insert(agents).values({ userAddress: address, status: 'requested' }).onConflictDoNothing();
+  // Asked again, the same request counts as new, so the engine watches for the approval.
+  await db
+    .insert(agents)
+    .values({ userAddress: address, status: 'requested' })
+    .onConflictDoUpdate({ target: agents.userAddress, targetWhere: sql`status in ('requested','pending')`, set: { createdAt: new Date() } });
   return json({});
 }

@@ -19,7 +19,25 @@ export interface Fill {
   px: number;
   fee: number;
   builderFee: number;
+  /** The fees are an estimate; `ledger` has the exact ones a moment later. */
+  estimated?: boolean;
+  /** No answer: the order may have filled, or may still fill. */
+  unsure?: boolean;
 }
+
+/** The totals of a position from Hyperliquid's own list of fills. */
+export interface Settled {
+  held: number;
+  cash: number;
+  fees: number;
+  funding: number;
+  foreign: boolean;
+  /** One order; null while Hyperliquid does not list it. */
+  of(cloid: string): Fill | null;
+}
+
+/** `cached` may be seconds old, `state` reads the size and margin now, `all` the fills too. */
+export type Depth = 'cached' | 'state' | 'all';
 
 /** What Hyperliquid says about one position, for reconciliation. */
 export interface Actual {
@@ -44,10 +62,16 @@ export interface Executor {
   order(r: OrderReq): Promise<Fill>;
   /** Replaces the stop behind the position. `null` removes it. Returns the new cloid. */
   setStop(p: PositionRow, market: Market, px: number | null): Promise<string | null>;
-  /** Tops the isolated margin up to `target`. Returns the margin now held. */
-  ensureMargin(p: PositionRow, market: Market, target: number): Promise<number>;
-  /** Null when there is nothing to compare with (paper). `fresh` skips every cache. */
-  actual(p: PositionRow, market: Market, fresh?: boolean): Promise<Actual | null>;
+  /** Tops the isolated margin up to `target`. `added` is what it took; with `known` the margin is not read first. */
+  ensureMargin(p: PositionRow, market: Market, target: number, known?: number): Promise<{ margin: number; added: number }>;
+  /** Null when there is nothing to compare with (paper). */
+  actual(p: PositionRow, market: Market, depth?: Depth): Promise<Actual | null>;
+  /** Exact fees and totals, read without hurry. Null in paper. */
+  ledger(p: PositionRow, withFunding?: boolean): Promise<Settled | null>;
+  /** Takes every stop of a finished position off the exchange. */
+  sweep(p: PositionRow, market: Market): Promise<void>;
+  /** Nothing more will be asked about this position. */
+  forget(positionId: string): void;
   /** What an order with this cloid did, for orders whose answer was lost. */
   lookup(p: PositionRow, cloid: string): Promise<Fill>;
 }
@@ -78,3 +102,6 @@ export function takerFee(m: Market): number {
   if (m.dex === '') return 0.00045;
   return m.growthMode ? 0.00009 : 0.0009;
 }
+
+/** The same moment for everybody would be a spike of requests. */
+export const spread = (id: string, ms: number) => (Number.parseInt(id.slice(0, 8), 16) / 0x1_0000_0000) * ms;

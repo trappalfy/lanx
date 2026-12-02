@@ -6,6 +6,8 @@ import { log } from '../log';
 const MAX_ACTIONS = 5000;
 /** An order younger than this may still be waiting for its answer. */
 const IN_FLIGHT_MS = 120_000;
+/** The exact fees of an order come later than its answer. */
+const FEE_MS = 45 * 60_000;
 
 export interface LedgerAction {
   id: number;
@@ -44,8 +46,9 @@ export function sealBatch(id: number, paper: boolean, createdAt: Date, list: Led
 }
 
 /** The longest settled run from the start: an order in flight waits for the next batch. */
-export function settledRun<T extends { cloid: string | null; fillSz: number | null; ts: Date }>(rows: T[], now: number): T[] {
-  const stop = rows.findIndex((r) => r.cloid !== null && r.fillSz === null && now - r.ts.getTime() < IN_FLIGHT_MS);
+export function settledRun<T extends { cloid: string | null; fillSz: number | null; feePending: boolean; ts: Date }>(rows: T[], now: number): T[] {
+  const age = (r: T) => now - r.ts.getTime();
+  const stop = rows.findIndex((r) => r.cloid !== null && ((r.fillSz === null && age(r) < IN_FLIGHT_MS) || (r.feePending && age(r) < FEE_MS)));
   return stop === -1 ? rows : rows.slice(0, stop);
 }
 

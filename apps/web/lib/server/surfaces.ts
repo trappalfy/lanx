@@ -11,16 +11,18 @@ export interface ListVol {
   source: VolSource;
 }
 
-const SURFACE_MAX_AGE = 70 * 60_000;
-
-/** What the engine published, so ticket and engine price alike. Direct sources as a fallback. */
+/** What the engine published, so ticket and engine price alike. Direct sources only when there is no engine at all. */
 export async function getSurface(coin: string): Promise<VolSurface> {
   const db = getDb();
-  if (db) {
-    const row = await cached(`surface-db:${coin}`, 15_000, async () => (await db.select().from(volSurfaces).where(eq(volSurfaces.coin, coin)))[0] ?? null).catch(() => null);
-    if (row && Date.now() - row.updatedAt.getTime() < SURFACE_MAX_AGE) return row.surface;
-  }
-  return getSurfaceDirect(coin);
+  if (!db) return getSurfaceDirect(coin);
+  const row = await cached(`surface-db:${coin}`, 15_000, async () => (await db.select().from(volSurfaces).where(eq(volSurfaces.coin, coin)))[0] ?? null);
+  if (!row) throw new Error('not published yet');
+  return row.surface;
+}
+
+function listVol(s: VolSurface, now: number): ListVol | null {
+  const r = sigmaFor(s, now, 1, now + 7 * DAY_MS, serverConfig);
+  return r ? { sigma: r.sigma, source: r.source } : null;
 }
 
 const HOUR = 3_600_000;
@@ -46,8 +48,7 @@ async function fill(coins: string[]): Promise<void> {
       const now = Date.now();
       try {
         const s = await getSurface(c);
-        const r = sigmaFor(s, now, 1, now + 7 * DAY_MS, serverConfig);
-        list.set(c, { at: now, vol: r ? { sigma: r.sigma, source: r.source } : null });
+        list.set(c, { at: now, vol: listVol(s, now) });
       } catch {
         // Try again in five minutes.
         list.set(c, { at: now - HOUR + 5 * 60_000, vol: list.get(c)?.vol ?? null });
@@ -59,8 +60,20 @@ async function fill(coins: string[]): Promise<void> {
   await Promise.all([worker(), worker()]);
 }
 
-/** Filled in the background, biggest markets of every class first. */
+/** Without a database filled in the background, biggest markets of every class first. */
 export async function getBaseVols(markets: Market[]): Promise<Record<string, ListVol>> {
+  const db = getDb();
+  if (db) {
+    return cached('vols-db', 60_000, async () => {
+      const now = Date.now();
+      const out: Record<string, ListVol> = {};
+      for (const r of await db.select({ coin: volSurfaces.coin, surface: volSurfaces.surface }).from(volSurfaces)) {
+        const v = listVol(r.surface, now);
+        if (v) out[r.coin] = v;
+      }
+      return out;
+    });
+  }
   if (!filling) {
     filling = fill(priority(markets)).finally(() => {
       filling = null;

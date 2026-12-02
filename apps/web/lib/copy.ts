@@ -1,10 +1,10 @@
 /** Site copy, as approved in the brief (section 10). */
-export const faq: { q: string; a: string }[] = [
+export const faq = (fee: string | null): { q: string; a: string }[] => [
   { q: 'What is Lanx?', a: 'You buy an up, down or both-ways option on a Hyperliquid market. Under the hood each option is a perp position that our engine sizes and adjusts like an option.' },
   { q: 'What can I lose?', a: 'Your budget. The engine closes the position when losses reach 97% of it. In a very fast gap the loss can end up slightly larger.' },
   { q: 'Where is my money?', a: 'In your own Hyperliquid account. Lanx never holds funds.' },
   { q: 'What is Both?', a: 'An up and a down option at the same strike, held as one position. It pays when price moves far enough in either direction.' },
-  { q: 'What does it cost?', a: '0.05% of each order the engine places, paid through Hyperliquid builder fees. Normal Hyperliquid trading fees and funding apply too, and they count toward your result.' },
+  { q: 'What does it cost?', a: fee ? `${fee} of each order the engine places, paid through Hyperliquid builder fees. Normal Hyperliquid trading fees and funding apply too, and they count toward your result.` : 'Lanx takes no fee right now. Normal Hyperliquid trading fees and funding apply, and they count toward your result.' },
   { q: 'Why is my option smaller than I expected?', a: "Prices use a volatility cushion so the budget lasts. If the market moves harder than priced, the option is resized at 70% and 90% of the budget to protect what's left." },
   { q: 'Can I close early?', a: 'Yes, any time from Positions.' },
   { q: 'What happens at expiry?', a: 'The engine closes the position and the result stays in your account.' },

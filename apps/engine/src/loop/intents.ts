@@ -7,10 +7,11 @@ import { recoverTypedDataAddress } from 'viem';
 import type { Tick } from '../hl/feed';
 import { errText, log } from '../log';
 import type { VolService } from '../vol/service';
-import { closePosition, placeStop, resync, topUpMargin, trade, type PosCtx } from './position';
+import { adopt, closePosition, placeStop, resync, topUpMargin, trade, type PosCtx } from './position';
 
 const DAY = 86_400_000;
 const STALE_MS = 15_000;
+const LANDED_MS = 2000;
 
 /** A reason the user reads as it is. */
 export class Refusal extends Error {}
@@ -66,8 +67,14 @@ export function checkOpen(i: LanxIntent, user: string, m: Market, t: Tick, sigma
   if (q.error) throw new Refusal(q.error.message);
   if (sizeDrifted(Number(i.maxSizeX), q.sizeX, cfg.maxSizeDrift)) throw new Refusal(ERR.moved);
   let total = 0;
+  let open = d.reserved.size;
   for (const b of d.reserved.values()) total += b;
-  for (const p of d.book.values()) if (isOpen(p)) total += p.budgetUsd;
+  for (const p of d.book.values())
+    if (isOpen(p)) {
+      total += p.budgetUsd;
+      open++;
+    }
+  if (open >= cfg.maxOpenPositions) throw new Refusal(ERR.full);
   if (total + budget > cfg.maxTotalOpenBudgetUsd) throw new Refusal('The service is at its open budget limit. Try later.');
   return q;
 }
@@ -77,17 +84,24 @@ async function open(row: IntentRow, i: LanxIntent, d: IntentDeps): Promise<strin
   const { cfg } = ctx;
   const m = d.market(i.coin);
   if (!m || m.dex !== i.dex) throw new Refusal('This market is not available.');
-  const t = await d.freshTick(i.coin);
-  if (!t) throw new Refusal('No fresh price for this market. Try again in a moment.');
-  const surface = await d.vol.get(i.coin);
-  const now = ctx.now();
   const expiry = i.expiry * 1000;
-  const sig = surface && sigmaFor(surface, now, Number(i.strike) / t.mark, expiry, cfg);
-  if (!sig) throw new Refusal('No volatility data for this market right now.');
-  const q = checkOpen(i, row.userAddress, m, t, sig.sigma, d, cfg, now, ctx.keyValidUntil(row.userAddress));
-  d.reserved.set(row.id, Number(i.budget));
+  const price = async (reserve: boolean) => {
+    const surface = await d.vol.get(i.coin);
+    const t = await d.freshTick(i.coin);
+    if (!t) throw new Refusal('No fresh price for this market. Try again in a moment.');
+    const now = ctx.now();
+    const sig = surface && sigmaFor(surface, now, Number(i.strike) / t.mark, expiry, cfg);
+    if (!sig) throw new Refusal('No volatility data for this market right now.');
+    const q = checkOpen(i, row.userAddress, m, t, sig.sigma, d, cfg, now, ctx.keyValidUntil(row.userAddress));
+    // In the same step as the check, so two opens cannot both take the last place.
+    if (reserve) d.reserved.set(row.id, Number(i.budget));
+    return { t, now, sig, q };
+  };
+  // What costs Hyperliquid nothing comes first; the price that counts is the one after the wait.
+  await price(false);
   const no = await d.mayOpen(row.userAddress);
   if (no) throw new Refusal(no);
+  const { t, now, sig, q } = await price(true);
 
   const [p] = await d.db
     .insert(positions)
@@ -118,12 +132,16 @@ async function open(row: IntentRow, i: LanxIntent, d: IntentDeps): Promise<strin
     log('warn', 'open not prepared', { position: p.id, err: msg });
     return fail(/^(Not enough|You already)/.test(msg) ? msg : 'Hyperliquid did not accept the position settings. Try again.');
   }
-  const S = d.tick(i.coin)?.mark ?? t.mark;
+  const t2 = await d.freshTick(i.coin);
+  if (!t2 || ctx.now() - t2.at > STALE_MS) return fail('No fresh price for this market. Try again in a moment.');
+  const S = t2.mark;
+  const q2 = quote({ kind: i.kind, S, K: p.strike, T: yearsBetween(ctx.now(), expiry), sigma: sig.sigma, budget: p.budgetUsd, market: m }, cfg);
+  if (q2.error || sizeDrifted(Number(i.maxSizeX), q2.sizeX, cfg.maxSizeDrift)) return fail(ERR.moved);
   const target = hedgeTarget(p.kind, p.q, { S, K: p.strike, T: yearsBetween(ctx.now(), expiry), sigma: sig.sigma });
   const delta = tradableDelta(target, S, m.szDecimals, cfg.minOrderUsd);
   // A net hedge below the minimum order needs no trade yet; Both at the money starts this way.
   const got = await trade(p, m, delta, S, 'open', target, ctx);
-  if (delta !== 0 && got === 0) return fail('The order did not fill. Try again.');
+  if (delta !== 0 && got === 0 && !(await landed(p, m, S, ctx))) return fail('The order did not fill. Try again.');
   // Still `opening` here: the loop leaves it alone until the stop and the margin are in place.
   p.openedAt = new Date(ctx.now());
   await placeStop(p, m, S, ctx);
@@ -132,6 +150,25 @@ async function open(row: IntentRow, i: LanxIntent, d: IntentDeps): Promise<strin
   await ctx.store.save(p);
   log('info', 'position opened', { position: p.id, coin: p.coin, kind: p.kind, budget: p.budgetUsd, sizeX: Number(q.sizeX.toFixed(2)) });
   return p.id;
+}
+
+/** An order without an answer may have filled, or may still fill: nothing is dropped before that is known. */
+async function landed(p: PositionRow, m: Market, S: number, ctx: PosCtx): Promise<boolean> {
+  const until = ctx.retryAt.get(`unsure:${p.id}`);
+  if (until === undefined) return false;
+  for (;;) {
+    const last = ctx.now() >= until;
+    try {
+      await adopt(p, m, S, ctx);
+      if (p.held !== 0) return true;
+      if (last) return false;
+    } catch (e) {
+      log('warn', 'opening order not looked up', { position: p.id, err: errText(e) });
+      // Nobody knows. It stays in the book, and the loop compares it before it does anything.
+      if (last) return true;
+    }
+    await new Promise((r) => setTimeout(r, LANDED_MS));
+  }
 }
 
 async function closeOrResync(row: IntentRow, i: LanxIntent, d: IntentDeps): Promise<string> {
@@ -145,11 +182,12 @@ async function closeOrResync(row: IntentRow, i: LanxIntent, d: IntentDeps): Prom
   return p.id;
 }
 
-export async function handleIntent(row: IntentRow, d: IntentDeps): Promise<void> {
+/** `at` is when the engine picked the request up: a close that was in time then does not expire while it waits its turn. */
+export async function handleIntent(row: IntentRow, d: IntentDeps, at: number = d.ctx.now()): Promise<void> {
   let positionId: string | null = null;
   let error: string | null = null;
   try {
-    const i = await verifyIntent(row, d.ctx.now(), d.ctx.cfg.intentMaxAgeSec);
+    const i = await verifyIntent(row, row.action === 'open' ? d.ctx.now() : at, d.ctx.cfg.intentMaxAgeSec);
     positionId = i.action === 'open' ? await open(row, i, d) : await closeOrResync(row, i, d);
   } catch (e) {
     error = e instanceof Refusal ? e.message : 'Something went wrong. Check your positions and try again.';

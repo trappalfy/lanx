@@ -1,4 +1,4 @@
-import { actions, and, asc, eq, isNotNull, ne, positions, sql, type ActionRow, type Db, type PositionRow } from '@lanx/db';
+import { actions, and, asc, eq, inArray, isNotNull, ne, positions, sql, type ActionRow, type Db, type PositionRow } from '@lanx/db';
 import type { ActionType } from '@lanx/core';
 
 export interface NewAction {
@@ -16,8 +16,12 @@ export interface Store {
   /** Written before an order is sent, so a crash cannot lose a trade. */
   openAction(a: NewAction): Promise<number>;
   /** Fill of an action and the new state of the position, together. */
-  settle(actionId: number, fill: { heldAfter: number; px: number | null; sz: number | null; fee: number; builderFee: number }, p: PositionRow): Promise<void>;
+  settle(actionId: number, fill: { heldAfter: number; px: number | null; sz: number | null; fee: number; builderFee: number; feePending?: boolean }, p: PositionRow): Promise<void>;
   save(p: PositionRow): Promise<void>;
+  /** Exact fees of earlier orders, and the totals of their position. */
+  fees(rows: { id: number; fee: number; builderFee: number }[], p: PositionRow): Promise<void>;
+  /** The estimate stays. */
+  giveUp(actionIds: number[]): Promise<void>;
 }
 
 export function dbStore(db: Db): Store {
@@ -33,12 +37,21 @@ export function dbStore(db: Db): Store {
     },
     async settle(id, f, p) {
       await db.transaction(async (tx) => {
-        await tx.update(actions).set({ heldAfter: f.heldAfter, fillPx: f.px, fillSz: f.sz, feeUsd: f.fee, builderFeeUsd: f.builderFee }).where(eq(actions.id, id));
+        await tx.update(actions).set({ heldAfter: f.heldAfter, fillPx: f.px, fillSz: f.sz, feeUsd: f.fee, builderFeeUsd: f.builderFee, feePending: f.feePending ?? false }).where(eq(actions.id, id));
         await tx.update(positions).set(set(p)).where(eq(positions.id, p.id));
       });
     },
     async save(p) {
       await db.update(positions).set(set(p)).where(eq(positions.id, p.id));
+    },
+    async fees(rows, p) {
+      await db.transaction(async (tx) => {
+        for (const r of rows) await tx.update(actions).set({ feeUsd: r.fee, builderFeeUsd: r.builderFee, feePending: false }).where(eq(actions.id, r.id));
+        await tx.update(positions).set(set(p)).where(eq(positions.id, p.id));
+      });
+    },
+    async giveUp(ids) {
+      if (ids.length > 0) await db.update(actions).set({ feePending: false }).where(inArray(actions.id, ids));
     },
   };
 }
@@ -50,4 +63,14 @@ export async function loadOpen(db: Db, paper: boolean): Promise<PositionRow[]> {
 /** Orders that were written but never settled: the engine stopped in between. */
 export async function unsettled(db: Db, positionId: string): Promise<ActionRow[]> {
   return db.select().from(actions).where(and(eq(actions.positionId, positionId), isNotNull(actions.cloid), sql`${actions.fillSz} is null`));
+}
+
+/** Orders whose exact fee was not read yet, with their positions, open or closed. */
+export async function feesOwed(db: Db, paper: boolean): Promise<{ id: number; cloid: string; p: PositionRow }[]> {
+  const rows = await db
+    .select({ id: actions.id, cloid: actions.cloid, p: positions })
+    .from(actions)
+    .innerJoin(positions, eq(actions.positionId, positions.id))
+    .where(and(eq(actions.feePending, true), eq(positions.paper, paper)));
+  return rows.map((r) => ({ ...r, cloid: r.cloid as string }));
 }

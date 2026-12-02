@@ -48,8 +48,7 @@ async function perpState(user: string, dex: string, o: FetchOpts): Promise<PerpS
   return hlInfo<PerpState>(dex ? { type: 'clearinghouseState', user, dex } : { type: 'clearinghouseState', user }, o);
 }
 
-export async function loadHlPositions(user: string, dex: string, o: FetchOpts = {}): Promise<HlPosition[]> {
-  const s = await perpState(user, dex, o);
+function positionsIn(s: PerpState): HlPosition[] {
   return s.assetPositions
     .map(({ position: p }) => ({
       coin: p.coin,
@@ -63,14 +62,18 @@ export async function loadHlPositions(user: string, dex: string, o: FetchOpts = 
     .filter((p) => p.size !== 0);
 }
 
-/** Free USDC for a market on `dex`, with the positions already held there. */
-export async function loadAccount(user: string, dex: string, o: FetchOpts = {}): Promise<HlAccount> {
+export async function loadHlPositions(user: string, dex: string, o: FetchOpts = {}): Promise<HlPosition[]> {
+  return positionsIn(await perpState(user, dex, o));
+}
+
+/** Free USDC for a market on `dex`, with the positions already held there. `known` skips the question about the account mode. */
+export async function loadAccount(user: string, dex: string, o: FetchOpts = {}, known?: AccountMode): Promise<HlAccount> {
   const [mode, main, own] = await Promise.all([
-    loadAccountMode(user, o),
+    known ?? loadAccountMode(user, o),
     perpState(user, '', o),
     dex ? perpState(user, dex, o) : Promise.resolve(null),
   ]);
-  const positions = (await loadHlPositions(user, dex, o)) as HlPosition[];
+  const positions = positionsIn(own ?? main);
   if (mode === 'unified') {
     const spot = await hlInfo<{ balances: { coin: string; total: string; hold: string }[] }>({ type: 'spotClearinghouseState', user }, o);
     const usdc = spot.balances.find((b) => b.coin === 'USDC');

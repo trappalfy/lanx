@@ -20,11 +20,17 @@ export function paperExecutor(lanxFee: number): Executor {
       return px === null ? null : (p.stopCloid ?? `paper-${p.id}`);
     },
     async ensureMargin(p, _market, target) {
-      return Math.max(p.marginUsd, target);
+      const margin = Math.max(p.marginUsd, target);
+      return { margin, added: margin - p.marginUsd };
     },
     async actual() {
       return null;
     },
+    async ledger() {
+      return null;
+    },
+    async sweep() {},
+    forget() {},
     async lookup() {
       return { sz: 0, px: 0, fee: 0, builderFee: 0 };
     },

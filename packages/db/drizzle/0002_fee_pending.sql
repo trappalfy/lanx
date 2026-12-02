@@ -1,0 +1,1 @@
+ALTER TABLE "actions" ADD COLUMN "fee_pending" boolean DEFAULT false NOT NULL;

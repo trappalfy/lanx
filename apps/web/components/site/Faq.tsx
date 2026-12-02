@@ -1,10 +1,10 @@
 import { faq } from '@/lib/copy';
 import styles from './faq.module.css';
 
-export function Faq() {
+export function Faq({ fee }: { fee: string | null }) {
   return (
     <div className={styles.list}>
-      {faq.map((f) => (
+      {faq(fee).map((f) => (
         <details key={f.q} name="faq">
           <summary>
             {f.q}

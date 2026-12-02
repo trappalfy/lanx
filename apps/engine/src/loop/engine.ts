@@ -1,20 +1,30 @@
-import { and, asc, engineState, eq, intents, type Db, type IntentRow, type PositionRow } from '@lanx/db';
+import { and, asc, engineState, eq, inArray, intents, type Db, type IntentRow, type PositionRow } from '@lanx/db';
 import type { Alert } from '../alerts';
 import type { Env } from '../env';
 import type { Executor } from '../hl/executor';
+import { Breaker, trouble } from '../health';
 import type { Feed } from '../hl/feed';
+import type { Limiter } from '../hl/limiter';
 import { errText, log } from '../log';
 import type { VolService } from '../vol/service';
+import type { Market } from '@lanx/feeds';
 import { handleIntent, type IntentDeps } from './intents';
 import { KeyedLock } from './lock';
 import { closePosition, tickPosition, type PosCtx } from './position';
-import { loadOpen, unsettled, type Store } from './store';
+import { Settler } from './settle';
+import { feesOwed, loadOpen, unsettled, type Store } from './store';
 
 const STALE_MS = 15_000;
 const WS_DOWN_MS = 30_000;
 const INTENT_POLL_MS = 700;
 const BEAT_MS = 5000;
 const SLOW_TICK_MS = 15_000;
+/** Not checked for this long counts against the health of the whole engine. */
+const VERY_SLOW_MS = 30_000;
+const REFUSALS_MS = 5 * 60_000;
+const SETTLE_MS = 5000;
+const PUBLISH_MS = 20_000;
+const MIN_LEVERAGE = 5;
 
 export interface EngineDeps {
   env: Env;
@@ -26,6 +36,9 @@ export interface EngineDeps {
   alert: Alert;
   keyValidUntil: (user: string) => number | null;
   mayOpen: (user: string) => Promise<string | null>;
+  limiter: Limiter;
+  /** The loops are running and the database answers. */
+  alive: () => void;
 }
 
 export class Engine {
@@ -35,6 +48,9 @@ export class Engine {
   private reserved = new Map<string, number>();
   private lastTick = new Map<string, number>();
   private taken = new Set<string>();
+  private breaker = new Breaker();
+  private settler: Settler;
+  /** By the operator; the breaker comes on top. */
   private paused: boolean;
   private stopped = false;
   private ctx: PosCtx;
@@ -42,7 +58,13 @@ export class Engine {
 
   constructor(private d: EngineDeps) {
     this.paused = d.env.pauseOpens;
-    this.ctx = { cfg: d.env.cfg, exec: d.exec, store: d.store, alert: d.alert, now: Date.now, keyValidUntil: d.keyValidUntil, retryAt: this.retryAt };
+    this.settler = new Settler({ exec: d.exec, store: d.store, market: (c) => d.feed.market(c), locks: this.locks });
+    const owed = { order: (p: PositionRow, id: number, cloid: string) => this.settler.order(p, id, cloid), closed: (p: PositionRow) => this.settler.closed(p) };
+    this.ctx = { cfg: d.env.cfg, exec: d.exec, store: d.store, alert: d.alert, now: Date.now, keyValidUntil: d.keyValidUntil, retryAt: this.retryAt, checkedAt: new Map(), owed };
+  }
+
+  private get refuses(): boolean {
+    return this.paused || this.breaker.open(Date.now());
   }
 
   hasOpen(user: string): boolean {
@@ -63,14 +85,42 @@ export class Engine {
       } catch (e) {
         log('error', 'recovery failed', { position: p.id, err: errText(e) });
         await this.d.alert(`recover:${p.id}`, `could not recover ${p.coin} after a restart: ${errText(e)}`);
+        // Compared with Hyperliquid on the first tick, before anything is sent.
+        if (p.status === 'opening') {
+          p.status = 'open';
+          p.openedAt ??= new Date();
+        }
       }
     }
-    this.d.feed.watch(this.coins());
+    for (const o of await feesOwed(this.d.db, this.d.exec.paper)) this.settler.order(this.book.get(o.p.id) ?? o.p, o.id, o.cloid);
+    this.d.feed.watch(this.watched(), this.coins());
     log('info', 'engine started', { mode: this.d.env.mode, network: this.d.env.network, positions: this.book.size, paused: this.paused });
     this.every(this.d.env.tickMs, () => this.tick());
     this.every(INTENT_POLL_MS, () => this.pollIntents());
     this.every(BEAT_MS, () => this.beat());
+    this.every(SETTLE_MS, () => this.settler.step());
+    this.every(PUBLISH_MS, () => this.publish());
     await this.beat();
+    await this.publish();
+  }
+
+  /** Markets the ticket offers. */
+  private offered(): Market[] {
+    return this.d.feed.all().filter((m) => m.volume24h >= this.d.env.cfg.minVolume24h && m.maxLeverage >= MIN_LEVERAGE && m.marginMode !== 'strictIsolated');
+  }
+
+  private watched(): Set<string> {
+    return new Set([...this.coins(), ...this.offered().map((m) => m.coin)]);
+  }
+
+  /** The list of markets for the site, so it asks Hyperliquid for nothing. */
+  private async publish(): Promise<void> {
+    const markets = this.offered().map((m) => {
+      const t = this.d.feed.tick(m.coin);
+      return t ? { ...m, mark: t.mark, oracle: t.oracle, funding: t.funding } : m;
+    });
+    const value = { at: Date.now(), markets };
+    await this.d.db.insert(engineState).values({ key: 'markets', value }).onConflictDoUpdate({ target: engineState.key, set: { value, updatedAt: new Date() } });
   }
 
   /** Waits for work in progress, so a restart never cuts an order in half. */
@@ -131,7 +181,9 @@ export class Engine {
 
   private async tick(): Promise<void> {
     const now = Date.now();
-    this.d.feed.watch(this.coins());
+    this.d.feed.watch(this.watched(), this.coins());
+    // An open that failed leaves the book by itself.
+    for (const id of this.lastTick.keys()) if (!this.book.has(id)) this.lastTick.delete(id);
     if (this.d.feed.wsDownSince !== null && now - this.d.feed.wsDownSince > WS_DOWN_MS) await this.d.alert('ws', 'Hyperliquid WebSocket has been down for more than 30 seconds');
     for (const p of [...this.book.values()]) {
       const last = this.lastTick.get(p.id) ?? now;
@@ -167,6 +219,8 @@ export class Engine {
   private drop(p: PositionRow): void {
     this.book.delete(p.id);
     this.lastTick.delete(p.id);
+    this.ctx.checkedAt.delete(p.id);
+    for (const k of ['tries', 'close', 'stop', 'margin', 'unsure', 'fills']) this.retryAt.delete(`${k}:${p.id}`);
   }
 
   private async pollIntents(): Promise<void> {
@@ -190,27 +244,49 @@ export class Engine {
       freshTick: (c) => this.d.feed.fresh(c, 4000),
       book: this.book,
       reserved: this.reserved,
-      pauseOpens: () => this.paused,
+      pauseOpens: () => this.refuses,
       mayOpen: this.d.mayOpen,
     };
-    await this.locks.run(`user:${r.userAddress}`, async () => {
-      const p = [...this.book.values()].find((x) => x.userAddress === r.userAddress && x.coin === r.coin);
-      // A close waits for the pass in progress on the same position.
-      if (p) await this.locks.run(p.id, () => handleIntent(r, deps));
-      else await handleIntent(r, deps);
-    });
+    const at = Date.now();
+    const mine = () => [...this.book.values()].find((x) => x.userAddress === r.userAddress && x.coin === r.coin);
+    const p = mine();
+    // A close waits for the pass in progress on the same position, never for an open on another market.
+    if (p && p.status !== 'opening' && r.action !== 'open') await this.locks.run(p.id, () => handleIntent(r, deps, at));
+    else
+      await this.locks.run(`user:${r.userAddress}`, async () => {
+        const q = mine();
+        if (q) await this.locks.run(q.id, () => handleIntent(r, deps, at));
+        else await handleIntent(r, deps, at);
+      });
     for (const p of [...this.book.values()]) if (p.status === 'closed') this.drop(p);
+  }
+
+  private async health(): Promise<void> {
+    const now = Date.now();
+    const slow = [...this.book.keys()].filter((id) => now - (this.lastTick.get(id) ?? now) > VERY_SLOW_MS).length;
+    const why = trouble({
+      refusals: this.d.limiter.refusals(REFUSALS_MS),
+      waitMs: this.d.limiter.longestWait(),
+      wsDownMs: this.d.feed.wsDownSince === null ? 0 : now - this.d.feed.wsDownSince,
+      slow,
+      open: this.book.size,
+    });
+    const turn = this.breaker.check(why, now);
+    if (turn === 'tripped') await this.d.alert('breaker', `new positions are paused: ${why}. Open ones are managed as usual`);
+    if (turn === 'restored') await this.d.alert('breaker:off', 'new positions are allowed again');
   }
 
   private async beat(): Promise<void> {
     await this.readCommands();
-    const value = { at: Date.now(), mode: this.d.env.mode, pauseOpens: this.paused, open: this.book.size };
+    await this.health();
+    const value = { at: Date.now(), mode: this.d.env.mode, pauseOpens: this.refuses, open: this.book.size };
     await this.d.db.insert(engineState).values({ key: 'heartbeat', value }).onConflictDoUpdate({ target: engineState.key, set: { value, updatedAt: new Date() } });
+    this.d.alive();
   }
 
   /** Kill switches: environment first, then the admin command. */
   private async readCommands(): Promise<void> {
-    const rows = await this.d.db.select().from(engineState);
+    const rows = await this.d.db.select().from(engineState).where(inArray(engineState.key, ['pause', 'closeAll']));
     const get = (k: string) => rows.find((r) => r.key === k)?.value as Record<string, unknown> | undefined;
     this.paused = this.d.env.pauseOpens || this.d.env.closeAll || get('pause')?.on === true;
     const closeAll = this.d.env.closeAll || get('closeAll')?.on === true;

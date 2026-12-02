@@ -18,7 +18,7 @@ async function set(key: string, on: boolean): Promise<void> {
 
 switch (cmd) {
   case 'status': {
-    for (const r of await db.select().from(engineState)) console.log(r.key, JSON.stringify(r.value));
+    for (const r of await db.select().from(engineState)) if (r.key !== 'markets') console.log(r.key, JSON.stringify(r.value));
     const rows = await db.select().from(positions).where(ne(positions.status, 'closed')).orderBy(desc(positions.createdAt));
     for (const p of rows) console.log(`${p.id} ${p.paper ? 'paper' : 'live'} ${p.coin} ${p.kind} ${p.status} budget ${p.budgetUsd} pnl ${p.pnlUsd.toFixed(2)} held ${p.held}${p.note ? ` (${p.note})` : ''}`);
     break;

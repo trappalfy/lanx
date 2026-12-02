@@ -28,7 +28,7 @@ export function position(over: Partial<PositionRow> = {}): PositionRow {
 
 export interface Rec extends NewAction {
   id: number;
-  fill: { heldAfter: number; px: number | null; sz: number | null; fee: number; builderFee: number } | null;
+  fill: { heldAfter: number; px: number | null; sz: number | null; fee: number; builderFee: number; feePending?: boolean } | null;
 }
 
 export function memStore() {
@@ -42,6 +42,12 @@ export function memStore() {
       (list[id - 1] as Rec).fill = fill;
     },
     async save() {},
+    async giveUp(ids) {
+      for (const id of ids) ((list[id - 1] as Rec).fill as { feePending?: boolean }).feePending = false;
+    },
+    async fees(rows) {
+      for (const r of rows) Object.assign((list[r.id - 1] as Rec).fill as object, { fee: r.fee, builderFee: r.builderFee, feePending: false });
+    },
   };
   return { list, store, types: () => list.map((x) => x.type) };
 }
@@ -52,7 +58,7 @@ export function context(over: Partial<PosCtx> & { exec?: Executor } = {}) {
   const clock = { now: T0 };
   const ctx: PosCtx = {
     cfg: DEFAULT_CONFIG, exec: paperExecutor(DEFAULT_CONFIG.lanxFee), store: mem.store, alert: async (k) => void alerts.push(k), now: () => clock.now,
-    keyValidUntil: () => null, retryAt: new Map(), ...over,
+    keyValidUntil: () => null, retryAt: new Map(), checkedAt: new Map(), owed: { order() {}, closed() {} }, ...over,
   };
   return { ctx, mem, alerts, clock };
 }

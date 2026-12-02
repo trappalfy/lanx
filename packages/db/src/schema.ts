@@ -112,6 +112,8 @@ export const actions = pgTable(
     fillSz: num('fill_sz'),
     feeUsd: num('fee_usd').notNull().default(0),
     builderFeeUsd: num('builder_fee_usd').notNull().default(0),
+    /** The fees are an estimate until Hyperliquid's list of fills is read. */
+    feePending: boolean('fee_pending').notNull().default(false),
     batchId: integer('batch_id').references(() => batches.id),
   },
   (t) => [index('actions_position').on(t.positionId), index('actions_unbatched').on(t.id).where(sql`batch_id is null`), uniqueIndex('actions_cloid').on(t.cloid)],

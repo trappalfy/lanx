@@ -34,4 +34,30 @@ export async function sessionAddress(): Promise<string | null> {
 }
 
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+
+const MAX_BODY = 16_000;
+
+/** The body of a request, or null. Reads no more than it needs, whatever is sent. */
+export async function readJson(req: Request): Promise<unknown> {
+  const reader = req.body?.getReader();
+  if (!reader) return null;
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > MAX_BODY) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  try {
+    return JSON.parse(Buffer.concat(parts).toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
 export const fail = (status: number, error: string) => json({ error }, status);

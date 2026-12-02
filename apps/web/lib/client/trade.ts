@@ -68,7 +68,7 @@ export function useOnboarding(enabled: boolean) {
     queryKey: ['onboarding'],
     queryFn: () => api<OnboardingView>('/api/onboarding'),
     enabled,
-    refetchInterval: 5_000,
+    refetchInterval: 10_000,
   });
 }
 
@@ -78,7 +78,7 @@ export function usePositions() {
     queryKey: ['positions'],
     queryFn: () => api<{ positions: PositionView[] }>('/api/positions').then((d) => d.positions),
     enabled: ok,
-    refetchInterval: 3_000,
+    refetchInterval: 5_000,
   });
 }
 

@@ -7,6 +7,6 @@ const g = globalThis as unknown as { __lanxDb?: Db };
 export function getDb(): Db | null {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
-  g.__lanxDb ??= connect(url, 5, true).db;
+  g.__lanxDb ??= connect(url, 10, true).db;
   return g.__lanxDb;
 }

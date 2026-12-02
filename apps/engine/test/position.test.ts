@@ -250,12 +250,156 @@ describe('reconciliation', () => {
   });
 });
 
+describe('how often Hyperliquid is asked', () => {
+  const quiet = (over: Partial<Actual> = {}) => {
+    const depths: string[] = [];
+    const a: Actual = { size: 0.02, margin: 300, liquidated: false, stopFilled: false, foreign: false, ledger: { held: 0.02, cash: -2000, fees: 1 }, funding: 0, ...over };
+    const orders: number[] = [];
+    const exec: Executor = { ...paperExecutor(0.0005), paper: false, actual: async (_p, _m, d) => (depths.push(d ?? 'cached'), a), order: async (r) => (orders.push(r.sz), paperExecutor(0).order(r)) };
+    return { exec, depths, orders, a };
+  };
+  /** In the band and a stop in place: nothing to do. */
+  const calm = () => {
+    const p = position({ paper: false, stopPx: 95_000, stopCloid: '0x1', feesUsd: 1 });
+    p.held = 0.02;
+    p.cashUsd = -2000;
+    p.q = 0.02 / (target(position(), 100_000) / 0.03);
+    return p;
+  };
+
+  it('a calm position is compared every two minutes, not on every tick', async () => {
+    const { exec, depths } = quiet();
+    const { ctx, clock } = context({ exec });
+    const p = calm();
+    for (let n = 0; n < 80; n++) {
+      await tickPosition(p, BTC, at(100_000), surface, ctx);
+      clock.now += 3000;
+    }
+    expect(depths).toEqual(['cached', 'cached']);
+  });
+
+  it('a price past the stop is looked at on every tick', async () => {
+    const { exec, depths } = quiet();
+    const { ctx, clock } = context({ exec });
+    const p = calm();
+    p.stopPx = 99_950;
+    for (let n = 0; n < 3; n++) {
+      await tickPosition(p, BTC, at(99_900), surface, ctx);
+      clock.now += 3000;
+    }
+    expect(depths).toHaveLength(3);
+  });
+
+  it('a position changed by hand is not read in full again and again', async () => {
+    const { exec, depths } = quiet({ size: 0.05, foreign: true, ledger: { held: 0.05, cash: -5000, fees: 1 } });
+    const { ctx, clock } = context({ exec });
+    const p = calm();
+    for (let n = 0; n < 60; n++) {
+      await tickPosition(p, BTC, at(100_000), surface, ctx);
+      clock.now += 3000;
+    }
+    expect(p.status).toBe('attention');
+    expect(depths.filter((d) => d === 'all')).toHaveLength(1);
+    expect(depths.length).toBeLessThanOrEqual(5);
+  });
+
+  it('a manual change after that is noticed', async () => {
+    const x = quiet({ size: 0.05, foreign: true, ledger: { held: 0.05, cash: -5000, fees: 1 } });
+    const { ctx, clock } = context({ exec: x.exec });
+    const p = calm();
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    Object.assign(x.a, { size: 0.01, ledger: { held: 0.01, cash: -1000, fees: 2 } });
+    clock.now += 121_000;
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    expect(p).toMatchObject({ status: 'attention', held: 0.01, cashUsd: -1000 });
+  });
+
+  it('looks before it trades, and does not trade on a position that has changed', async () => {
+    const x = quiet();
+    const { ctx, clock } = context({ exec: x.exec });
+    const p = calm();
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    clock.now += 20_000;
+    Object.assign(x.a, { size: 0.05, foreign: true, ledger: { held: 0.05, cash: -5000, fees: 1 } });
+    await tickPosition(p, BTC, at(103_500), surface, ctx);
+    expect(p.status).toBe('attention');
+    expect(x.orders).toEqual([]);
+  });
+
+  it('trades by the size it has just seen', async () => {
+    const x = quiet();
+    const { ctx, clock } = context({ exec: x.exec });
+    const p = calm();
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    clock.now += 20_000;
+    await tickPosition(p, BTC, at(103_500), surface, ctx);
+    expect(x.depths).toHaveLength(2);
+    expect(x.orders).toHaveLength(1);
+  });
+
+  it('the margin follows the price between two looks', async () => {
+    const x = quiet();
+    const { ctx, clock } = context({ exec: x.exec });
+    const p = calm();
+    await tickPosition(p, BTC, at(100_000), null, ctx);
+    clock.now += 3000;
+    await tickPosition(p, BTC, at(99_900), null, ctx);
+    expect(p.marginUsd).toBeCloseTo(298, 6);
+  });
+
+  it('a failed look stops the hedging, not the floor and the expiry', async () => {
+    const x = quiet();
+    let down = false;
+    const { ctx, clock } = context({ exec: { ...x.exec, actual: async (p, m, d) => (down ? Promise.reject(new Error('HTTP 429')) : x.exec.actual(p, m, d)) } });
+    const p = calm();
+    await tickPosition(p, BTC, at(100_000), surface, ctx);
+    down = true;
+    clock.now += 121_000;
+    await tickPosition(p, BTC, at(103_500), surface, ctx);
+    expect(x.orders).toEqual([]);
+    await tickPosition(p, BTC, at(95_100), surface, ctx);
+    // The order has gone out; the position is closed when Hyperliquid confirms it.
+    expect(x.orders).toEqual([-0.02]);
+    expect(p).toMatchObject({ status: 'closing', closeReason: 'floor', held: 0 });
+    down = false;
+    Object.assign(x.a, { size: 0 });
+    await tickPosition(p, BTC, at(95_100), surface, ctx);
+    expect(p).toMatchObject({ status: 'closed', closeReason: 'floor' });
+  });
+
+  it('a close reads the size only, and the rest is settled afterwards', async () => {
+    const x = quiet();
+    const owed: string[] = [];
+    const { ctx, mem } = context({ exec: { ...x.exec, order: async (r) => ({ ...(await paperExecutor(0).order(r)), estimated: true }) }, owed: { order: (_p, id) => void owed.push(`order ${id}`), closed: () => void owed.push('closed') } });
+    const p = calm();
+    await closePosition(p, BTC, 100_000, 'user', ctx);
+    expect(x.depths).toEqual(['state']);
+    expect(p.status).toBe('closed');
+    expect(mem.list[0]?.fill?.feePending).toBe(true);
+    expect(owed).toEqual(['order 1', 'closed']);
+  });
+
+  it('a close that keeps failing is tried less often', async () => {
+    const x = quiet();
+    const { ctx, clock } = context({ exec: { ...x.exec, order: async (r) => (x.orders.push(r.sz), { sz: 0, px: 0, fee: 0, builderFee: 0 }) } });
+    const p = calm();
+    await closePosition(p, BTC, 100_000, 'user', ctx);
+    for (let n = 0; n < 100; n++) {
+      clock.now += 3000;
+      await tickPosition(p, BTC, at(100_000), surface, ctx);
+    }
+    // Five minutes: 300 orders would be three per tick.
+    expect(x.orders.length).toBeLessThan(60);
+    expect(x.orders.length).toBeGreaterThan(30);
+  });
+});
+
 describe('margin', () => {
   const short = (marginUsd: number) => position({ kind: 'down', budgetUsd: 10, held: -0.00262, cashUsd: 155.83, marginUsd });
   const asked = async (p: ReturnType<typeof position>) => {
     const { ctx } = context();
     const targets: number[] = [];
-    ctx.exec = { ...ctx.exec, ensureMargin: async (_p, _m, t) => (targets.push(t), t) };
+    ctx.exec = { ...ctx.exec, ensureMargin: async (_p, _m, t) => (targets.push(t), { margin: t, added: t }) };
     await topUpMargin(p, BTC, 59_483, ctx);
     return targets;
   };

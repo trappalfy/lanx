@@ -2,12 +2,12 @@ import { parseSiweMessage } from 'viem/siwe';
 import { recoverMessageAddress } from 'viem';
 import { users } from '@lanx/db';
 import { getDb } from '@/lib/server/db';
-import { fail, getSession, json } from '@/lib/server/session';
+import { fail, getSession, json, readJson } from '@/lib/server/session';
 
 export async function POST(req: Request) {
   const s = await getSession();
   if (!s) return fail(503, 'Sign in is not configured.');
-  const b = (await req.json().catch(() => null)) as { message?: string; signature?: `0x${string}` } | null;
+  const b = (await readJson(req)) as { message?: string; signature?: `0x${string}` } | null;
   if (!b?.message || !b.signature || b.message.length > 2000) return fail(400, 'Bad request.');
 
   const m = parseSiweMessage(b.message);

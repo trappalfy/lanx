@@ -153,14 +153,14 @@ async function life(m: Market): Promise<void> {
   check(`${n} a stray stop is swept with the old one`, list.length === 1 && list[0]?.cloid === p.stopCloid, list);
 
   await step(`${n} margin`, async () => {
-    const cur = (await exec.actual(p, m, true))?.margin ?? 0;
-    const got = await exec.ensureMargin(p, m, cur + 5);
+    const cur = (await exec.actual(p, m, 'all'))?.margin ?? 0;
+    const { margin: got } = await exec.ensureMargin(p, m, cur + 5);
     await sleep(1500);
-    const now = (await exec.actual(p, m, true))?.margin ?? 0;
+    const now = (await exec.actual(p, m, 'all'))?.margin ?? 0;
     check(`${n} the agent adds isolated margin, leverage ${p.leverage}`, now > cur + 4, { before: cur, asked: cur + 5, got, now });
   });
 
-  const a = await exec.actual(p, m, true);
+  const a = await exec.actual(p, m, 'all');
   check(`${n} reconciliation: size, fills, nothing foreign`, !!a && a.size === p.held && !a.foreign && !a.stopFilled && Math.abs(a.ledger.held - a.size) < 1e-9, a);
 
   const half = roundSz(p.held / 2, m.szDecimals, 'down');
@@ -179,9 +179,9 @@ async function life(m: Market): Promise<void> {
   // XYZ prices move rarely on the testnet, and a stop fires on a new price.
   for (let i = 0; i < 30; i++) {
     await sleep(2000);
-    if ((await exec.actual(p, m, true))?.size === 0) break;
+    if ((await exec.actual(p, m, 'all'))?.size === 0) break;
   }
-  const b = await exec.actual(p, m, true);
+  const b = await exec.actual(p, m, 'all');
   if (b?.size === 0) check(`${n} a fired stop is recognised as ours`, b.stopFilled && !b.foreign, b);
   else {
     const c = await exec.order({ p, market: m, sz: -p.held, mark: m.mark, reduceOnly: true, cloid: newCloid(p.id), slippage: 0.03 });
@@ -189,7 +189,7 @@ async function life(m: Market): Promise<void> {
   }
   await exec.setStop({ ...p, held: 0 }, m, null);
   await sleep(1500);
-  check(`${n} nothing left on the exchange`, (await openOrders(m.dex)).every((x) => x.coin !== m.coin) && (await exec.actual(p, m, true))?.size === 0);
+  check(`${n} nothing left on the exchange`, (await openOrders(m.dex)).every((x) => x.coin !== m.coin) && (await exec.actual(p, m, 'all'))?.size === 0);
 }
 
 /** The XYZ books on the testnet are empty, so the builder account quotes both sides with its own play money. */
@@ -244,7 +244,7 @@ await step('a trade by hand', async () => {
   const extra = size(eth, 15);
   await raw(trader).order({ orders: [{ a: eth.asset, b: true, p: wire(roundPx(eth.mark * 1.02, eth.szDecimals)), s: wire(extra), r: false, t: { limit: { tif: 'Ioc' } } }], grouping: 'na' });
   await sleep(2500);
-  const a = await exec.actual(p, eth, true);
+  const a = await exec.actual(p, eth, 'all');
   check('ETH: a trade by hand is seen as foreign', !!a?.foreign, a);
   await exec.order({ p, market: eth, sz: -(a?.size ?? p.held), mark: eth.mark, reduceOnly: true, cloid: newCloid(p.id), slippage: 0.03 });
 });
