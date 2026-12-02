@@ -4,7 +4,7 @@ import type { PositionRow } from '@lanx/db';
 import { hlInfo, loadAccount, loadBuilderApproval, loadHlPositions, type HlPosition, type Market } from '@lanx/feeds';
 import type { LocalAccount } from 'viem/accounts';
 import { errText, log } from '../log';
-import { isOurs, newCloid, takerFee, type Actual, type Executor, type Fill, type OrderReq } from './executor';
+import { isOurs, isStop, newStopCloid, takerFee, type Actual, type Executor, type Fill, type OrderReq } from './executor';
 
 export interface HlFill {
   coin: string;
@@ -58,13 +58,13 @@ export function sumFills(fills: HlFill[]): Fill & { cash: number } {
 }
 
 /** Reads the fills of a position the way reconciliation needs them. */
-export function readFills(p: Pick<PositionRow, 'id' | 'stopCloid' | 'resyncAt'>, fills: HlFill[]): Pick<Actual, 'liquidated' | 'stopFilled' | 'foreign' | 'ledger'> {
+export function readFills(p: Pick<PositionRow, 'id' | 'resyncAt'>, fills: HlFill[]): Pick<Actual, 'liquidated' | 'stopFilled' | 'foreign' | 'ledger'> {
   const s = sumFills(fills);
   const accepted = p.resyncAt?.getTime() ?? 0;
   return {
     ledger: { held: s.sz, cash: s.cash, fees: s.fee + s.builderFee },
     liquidated: fills.some((f) => f.liquidation !== undefined && !isOurs(p.id, f.cloid)),
-    stopFilled: p.stopCloid !== null && fills.some((f) => f.cloid?.toLowerCase() === p.stopCloid?.toLowerCase()),
+    stopFilled: fills.some((f) => isStop(p.id, f.cloid)),
     foreign: fills.some((f) => f.time > accepted && f.liquidation === undefined && !isOurs(p.id, f.cloid)),
   };
 }
@@ -160,6 +160,35 @@ export function liveExecutor(d: Deps): Executor {
     return estimate;
   }
 
+  async function isResting(p: PositionRow, cloid: string): Promise<boolean> {
+    const r = await hlInfo<{ status: string; order?: { status: string } }>({ type: 'orderStatus', user: p.userAddress, oid: cloid }, opts);
+    return r.status === 'order' && r.order?.status === 'open';
+  }
+
+  /** Every stop of this position except `keep`: the one on record and any whose answer was lost. */
+  async function cancelStops(p: PositionRow, market: Market, keep: string | null): Promise<void> {
+    const ids = new Set<string>(p.stopCloid ? [p.stopCloid.toLowerCase()] : []);
+    let unread: unknown = null;
+    try {
+      const list = await hlInfo<{ coin: string; cloid?: string | null }[]>({ type: 'frontendOpenOrders', user: p.userAddress, ...(p.dex ? { dex: p.dex } : {}) }, opts);
+      for (const o of list) if (o.coin === p.coin && isStop(p.id, o.cloid ?? undefined)) ids.add((o.cloid as string).toLowerCase());
+    } catch (e) {
+      unread = e;
+      log('warn', 'open orders not read', { position: p.id, err: errText(e) });
+    }
+    if (keep) ids.delete(keep.toLowerCase());
+    if (ids.size > 0) {
+      const c = await client(p.userAddress);
+      await c.cancelByCloid({ cancels: [...ids].map((id) => ({ asset: market.asset, cloid: id as `0x${string}` })) }).catch((e: unknown) => {
+        if (/never placed|already canceled|filled/i.test(errText(e))) return;
+        // While a new stop is in place the rest can wait for the next pass; on a close nothing follows.
+        if (!keep) throw e;
+        log('warn', 'old stop not cancelled', { position: p.id, err: errText(e) });
+      });
+    }
+    if (!keep && unread) throw unread;
+  }
+
   async function send(p: PositionRow, order: Parameters<ExchangeClient['order']>[0]['orders'][number]) {
     const c = await client(p.userAddress);
     const body = { orders: [order], grouping: 'na' as const };
@@ -222,21 +251,22 @@ export function liveExecutor(d: Deps): Executor {
     },
 
     async setStop(p, market, px) {
-      const old = p.stopCloid;
       let next: `0x${string}` | null = null;
       if (px !== null && p.held !== 0) {
-        next = newCloid(p.id);
+        next = newStopCloid(p.id);
         const buy = p.held < 0;
         const limit = roundPx(px * (buy ? 1 + STOP_SLIPPAGE : 1 - STOP_SLIPPAGE), market.szDecimals);
-        await send(p, { a: market.asset, b: buy, p: wire(limit), s: wire(Math.abs(p.held)), r: true, t: { trigger: { isMarket: true, triggerPx: wire(px), tpsl: 'sl' } }, c: next });
+        try {
+          await send(p, { a: market.asset, b: buy, p: wire(limit), s: wire(Math.abs(p.held)), r: true, t: { trigger: { isMarket: true, triggerPx: wire(px), tpsl: 'sl' } }, c: next });
+        } catch (e) {
+          // The answer may be lost while the stop went in.
+          if (!(e instanceof TransportError)) throw e;
+          await sleep(1500);
+          if (!(await isResting(p, next))) throw e;
+        }
       }
-      // The new stop is in place before the old one goes.
-      if (old) {
-        const c = await client(p.userAddress);
-        await c.cancelByCloid({ cancels: [{ asset: market.asset, cloid: old as `0x${string}` }] }).catch((e: unknown) => {
-          if (!/never placed|already canceled|filled/i.test(errText(e))) log('warn', 'old stop not cancelled', { position: p.id, err: errText(e) });
-        });
-      }
+      // The new stop is in place before the others go.
+      await cancelStops(p, market, next);
       return next;
     },
 

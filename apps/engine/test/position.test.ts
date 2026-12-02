@@ -209,6 +209,37 @@ describe('reconciliation', () => {
     expect(r).toMatchObject({ status: 'closed', closeReason: 'floor', pnlUsd: -100.1 });
   });
 
+  it('takes every stop off the exchange when a fill closed the position', async () => {
+    for (const how of [{ stopFilled: true }, { liquidated: true }]) {
+      const removed: (number | null)[] = [];
+      const { ctx } = context({ exec: { ...hl({ size: 0, ledger: { held: 0, cash: -99, fees: 1 }, ...how }), setStop: async (_p, _m, px) => (removed.push(px), null) } });
+      const p = held();
+      await tickPosition(p, BTC, at(94_900), surface, ctx);
+      expect(p).toMatchObject({ status: 'closed', stopCloid: null, stopPx: null });
+      expect(removed).toEqual([null]);
+    }
+  });
+
+  it('a close looks for stops even when none is on record', async () => {
+    const removed: (number | null)[] = [];
+    const { ctx } = context({ exec: { ...paperExecutor(0.0005), setStop: async (_p, _m, px) => (removed.push(px), null) } });
+    await closePosition(position({ held: 0.02, cashUsd: -2000, stopCloid: null, stopPx: null }), BTC, 100_000, 'user', ctx);
+    expect(removed).toEqual([null]);
+  });
+
+  it('a close tries again to remove the stop, then tells the operator', async () => {
+    const run = async (failures: number) => {
+      let n = 0;
+      const c = context({ exec: { ...paperExecutor(0.0005), setStop: async () => { if (n++ < failures) throw new Error('HTTP 502'); return null; } } });
+      const p = position({ held: 0.02, cashUsd: -2000, stopCloid: '0x1', stopPx: 95_000 });
+      await closePosition(p, BTC, 100_000, 'user', c.ctx);
+      expect(p.status).toBe('closed');
+      return c.alerts;
+    };
+    expect(await run(2)).toEqual([]);
+    expect(await run(99)).toEqual([expect.stringMatching(/^stop:/)]);
+  });
+
   it('resync accepts the position as it is', async () => {
     const { ctx } = context({ exec: hl({ size: 0.05, ledger: { held: 0.05, cash: -5000, fees: 3 } }) });
     const p = held();

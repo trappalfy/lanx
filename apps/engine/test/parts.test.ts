@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG, intentTypedData, quote, yearsBetween, type LanxIntent }
 import type { IntentRow } from '@lanx/db';
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/env';
-import { isOurs, newCloid } from '../src/hl/executor';
+import { isOurs, isStop, newCloid, newStopCloid } from '../src/hl/executor';
 import { readFills, sumFills, type HlFill } from '../src/hl/live';
 import { Vault } from '../src/keys/vault';
 import { sealBatch, settledRun, type LedgerAction } from '../src/ledger/batcher';
@@ -78,9 +78,13 @@ describe('cloid and fills', () => {
     expect(readFills({ ...p, resyncAt: new Date(T0 + 20) }, list).foreign).toBe(false);
   });
   it('liquidation is not foreign', () => expect(readFills(p, [f({ liquidation: { markPx: '1' } })])).toMatchObject({ foreign: false, liquidated: true }));
-  it('sees its stop', () => {
-    const c = newCloid(p.id);
-    expect(readFills({ ...p, stopCloid: c }, [f({ cloid: c, side: 'A' })]).stopFilled).toBe(true);
+  it('a stop is told from an order by its cloid alone', () => {
+    const [o, s] = [newCloid(p.id), newStopCloid(p.id)];
+    expect(s).toMatch(/^0x[0-9a-f]{32}$/);
+    expect([isOurs(p.id, s), isStop(p.id, s), isStop(p.id, o)]).toEqual([true, true, false]);
+    expect(isStop('ffffffff-4e5f-6071-8293-a4b5c6d7e8f9', s)).toBe(false);
+    expect(readFills(p, [f({ cloid: s, side: 'A' })]).stopFilled).toBe(true);
+    expect(readFills(p, [f({ cloid: o, side: 'A' })]).stopFilled).toBe(false);
   });
 });
 

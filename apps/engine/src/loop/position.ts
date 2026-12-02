@@ -65,6 +65,25 @@ async function note(p: PositionRow, type: ActionType, mark: number, target: numb
   await ctx.store.settle(id, { heldAfter: p.held, px: null, sz: null, fee: 0, builderFee: 0 }, p);
 }
 
+/** Nothing of a finished position may stay on the exchange: a stop left there could hit the next one. */
+async function dropStop(p: PositionRow, market: Market, ctx: PosCtx): Promise<void> {
+  for (let n = 1; ; n++) {
+    try {
+      await ctx.exec.setStop(p, market, null);
+      break;
+    } catch (e) {
+      log('warn', 'stop not removed', { position: p.id, err: errText(e) });
+      if (n === 3) {
+        await ctx.alert(`stop:${p.id}`, `a stop order on ${p.coin} may still be open on Hyperliquid, remove it by hand: ${errText(e)}`);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 300 * n));
+    }
+  }
+  p.stopCloid = null;
+  p.stopPx = null;
+}
+
 /** Close what is left. Stays in `closing` until the hedge is gone; the next tick tries again. */
 export async function closePosition(p: PositionRow, market: Market, mark: number, reason: CloseReason, ctx: PosCtx, type: ActionType = 'close'): Promise<boolean> {
   if (p.status !== 'closing') {
@@ -81,11 +100,7 @@ export async function closePosition(p: PositionRow, market: Market, mark: number
     await ctx.alert(`close:${p.id}`, `could not close ${p.coin} fully, ${p.held} left`);
     return false;
   }
-  if (p.stopCloid) {
-    await ctx.exec.setStop(p, market, null).catch((e: unknown) => log('warn', 'stop not removed', { position: p.id, err: errText(e) }));
-    p.stopCloid = null;
-    p.stopPx = null;
-  }
+  await dropStop(p, market, ctx);
   updatePnl(p, mark);
   p.status = 'closed';
   p.closedAt = new Date(ctx.now());
@@ -178,8 +193,7 @@ export async function reconcile(p: PositionRow, market: Market, mark: number, ct
     p.status = 'closed';
     p.closeReason = a.liquidated ? 'liquidation' : 'floor';
     p.closedAt = new Date(ctx.now());
-    p.stopCloid = null;
-    p.stopPx = null;
+    await dropStop(p, market, ctx);
     await note(p, a.liquidated ? 'close' : 'backstop', mark, 0, ctx);
     if (a.liquidated) await ctx.alert(`liq:${p.id}`, `${p.coin} position was liquidated by Hyperliquid`);
     log('info', 'position closed', { position: p.id, coin: p.coin, reason: p.closeReason });

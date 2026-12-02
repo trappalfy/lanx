@@ -52,15 +52,26 @@ export interface Executor {
   lookup(p: PositionRow, cloid: string): Promise<Fill>;
 }
 
-/** The first half names the position, so every fill can be told apart from a trade made by hand. */
-export function newCloid(positionId: string): `0x${string}` {
-  const b = crypto.getRandomValues(new Uint8Array(8));
-  return `0x${cloidPrefix(positionId)}${Buffer.from(b).toString('hex')}`;
+/** The byte after the position: what the order was for. */
+const ORDER = '0d';
+const STOP = '57';
+
+function cloid(positionId: string, tag: string): `0x${string}` {
+  const b = crypto.getRandomValues(new Uint8Array(7));
+  return `0x${cloidPrefix(positionId)}${tag}${Buffer.from(b).toString('hex')}`;
 }
+
+/** The first half names the position, so every fill can be told apart from a trade made by hand. */
+export const newCloid = (positionId: string) => cloid(positionId, ORDER);
+
+/** A stop is recognised by its cloid alone, so one whose answer was lost is still ours. */
+export const newStopCloid = (positionId: string) => cloid(positionId, STOP);
 
 export const cloidPrefix = (positionId: string): string => positionId.replaceAll('-', '').slice(0, 16);
 
 export const isOurs = (positionId: string, cloid: string | undefined): boolean => cloid?.toLowerCase().startsWith(`0x${cloidPrefix(positionId)}`) ?? false;
+
+export const isStop = (positionId: string, cloid: string | undefined): boolean => cloid?.toLowerCase().startsWith(`0x${cloidPrefix(positionId)}${STOP}`) ?? false;
 
 /** All-in taker fee estimate: XYZ growth-mode markets are ten times cheaper. */
 export function takerFee(m: Market): number {

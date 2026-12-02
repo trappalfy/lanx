@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { DEFAULT_CONFIG } from '@lanx/core';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { newCloid, type Executor } from '../src/hl/executor';
+import { newCloid, newStopCloid, type Executor } from '../src/hl/executor';
 import { liveExecutor } from '../src/hl/live';
 import { BTC, T0, position } from './helpers';
 
@@ -16,6 +16,7 @@ let server: Server;
 let url = '';
 let sent: Action[] = [];
 let info: Record<string, unknown> = {};
+const DOWN = Symbol('this info request fails');
 let onOrder: (a: Action) => { status: number; body: unknown } = () => ({ status: 200, body: {} });
 
 const ok = (data: unknown) => ({ status: 200, body: { status: 'ok', response: data } });
@@ -30,7 +31,7 @@ beforeAll(async () => {
     req.on('end', () => {
       const b = JSON.parse(raw) as { type?: string; action?: Action };
       let out: { status: number; body: unknown };
-      if (req.url === '/info') out = { status: 200, body: info[b.type as string] ?? null };
+      if (req.url === '/info') out = info[b.type as string] === DOWN ? { status: 502, body: {} } : { status: 200, body: info[b.type as string] ?? null };
       else {
         const a = b.action as Action;
         sent.push(a);
@@ -49,7 +50,7 @@ afterAll(() => server.close());
 let exec: Executor;
 beforeEach(() => {
   sent = [];
-  info = { maxBuilderFee: 50, userFillsByTime: [], userFunding: [], clearinghouseState: perp([]), userAbstraction: 'default', orderStatus: { status: 'unknownOid' } };
+  info = { maxBuilderFee: 50, userFillsByTime: [], userFunding: [], clearinghouseState: perp([]), userAbstraction: 'default', orderStatus: { status: 'unknownOid' }, frontendOpenOrders: [] };
   onOrder = () => filled('0.01', '100010');
   exec = liveExecutor({ apiUrl: url, cfg: DEFAULT_CONFIG, builder: BUILDER, builderFeeF: 50, signer: async () => agent });
 });
@@ -130,6 +131,58 @@ describe('live stop', () => {
     sent = [];
     expect(await exec.setStop({ ...p(), held: 0, stopCloid: newCloid(p().id) }, BTC, null)).toBeNull();
     expect(sent.map((a) => a.type)).toEqual(['cancelByCloid']);
+  });
+});
+
+describe('a stop whose answer was lost', () => {
+  const LOST = { status: 502, body: {} };
+  const open = (cloid: string, coin = 'BTC') => ({ coin, cloid, oid: 7 });
+  const cancelled = () => sent.filter((a) => a.type === 'cancelByCloid').flatMap((a) => (a.cancels as { cloid: string }[]).map((x) => x.cloid));
+
+  it('is kept when Hyperliquid has it, and is not sent again', async () => {
+    onOrder = () => LOST;
+    info.orderStatus = { status: 'order', order: { order: {}, status: 'open' } };
+    const old = newStopCloid(p().id);
+    const c = await exec.setStop({ ...p(), held: 0.02, stopCloid: old }, BTC, 95_000);
+    expect(sent.filter((a) => a.type === 'order')).toHaveLength(1);
+    expect(c).toBe(sent[0]?.orders?.[0]?.c);
+    expect(cancelled()).toEqual([old]);
+  });
+
+  it('is an error when Hyperliquid does not have it, and the old stop stays', async () => {
+    onOrder = () => LOST;
+    await expect(exec.setStop({ ...p(), held: 0.02, stopCloid: newStopCloid(p().id) }, BTC, 95_000)).rejects.toThrow();
+    expect(cancelled()).toEqual([]);
+  });
+
+  it('is removed with the next stop if it turns up later', async () => {
+    onOrder = () => ok({ type: 'order', data: { statuses: [{ resting: { oid: 5 } }] } });
+    const [old, stray] = [newStopCloid(p().id), newStopCloid(p().id)];
+    const other = newStopCloid('ffffffff-4e5f-6071-8293-a4b5c6d7e8f9');
+    info.frontendOpenOrders = [open(old), open(stray), open(other), { coin: 'BTC', oid: 9 }];
+    const c = await exec.setStop({ ...p(), held: 0.02, stopCloid: old }, BTC, 95_000);
+    expect(cancelled().sort()).toEqual([old, stray].sort());
+    expect(cancelled()).not.toContain(c);
+  });
+
+  it('is removed on close even when no stop was on record', async () => {
+    const stray = newStopCloid(p().id);
+    info.frontendOpenOrders = [open(stray)];
+    expect(await exec.setStop({ ...p(), held: 0, stopCloid: null }, BTC, null)).toBeNull();
+    expect(cancelled()).toEqual([stray]);
+  });
+
+  it('the known stop still goes when the list of orders cannot be read', async () => {
+    onOrder = () => ok({ type: 'order', data: { statuses: [{ resting: { oid: 5 } }] } });
+    info.frontendOpenOrders = DOWN;
+    const old = newStopCloid(p().id);
+    await exec.setStop({ ...p(), held: 0.02, stopCloid: old }, BTC, 95_000);
+    expect(cancelled()).toEqual([old]);
+  });
+
+  it('closes the position when it fills, whatever cloid is on record', async () => {
+    info.userFillsByTime = [fill(newCloid(p().id)), fill(newStopCloid(p().id), { side: 'A', tid: 2, time: T0 + 2000 })];
+    expect(await exec.actual({ ...p(), stopCloid: newStopCloid(p().id) }, BTC)).toMatchObject({ size: 0, stopFilled: true, foreign: false });
   });
 });
 
