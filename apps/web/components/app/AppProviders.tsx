@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { PrivyProvider, useConnectWallet as usePrivyConnect, type PrivyClientConfig } from '@privy-io/react-auth';
+import { useEffect, useState, type ReactNode } from 'react';
+import { PrivyProvider, useConnectWallet as usePrivyConnect, usePrivy, type PrivyClientConfig } from '@privy-io/react-auth';
 import { WagmiProvider as PrivyWagmiProvider } from '@privy-io/wagmi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useConnect, useConnectors, WagmiProvider } from 'wagmi';
@@ -24,8 +24,24 @@ const privyConfig: PrivyClientConfig = {
 };
 
 function PrivyConnect({ children }: { children: ReactNode }) {
+  const { ready } = usePrivy();
   const { connectWallet } = usePrivyConnect();
-  return <ConnectContext value={() => connectWallet({ description: 'Lanx only asks it for signatures.' })}>{children}</ConnectContext>;
+  // Opened before it is ready, the Privy window stays empty. A click made earlier waits.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!asked || !ready) return;
+    setAsked(false);
+    connectWallet({ description: 'Lanx only asks it for signatures.' });
+  }, [asked, ready, connectWallet]);
+  useEffect(() => {
+    if (!asked) return;
+    const late = setTimeout(() => {
+      setAsked(false);
+      toast('The wallet window did not load. Check your connection or ad blocker, then reload the page.', 'bad');
+    }, 10_000);
+    return () => clearTimeout(late);
+  }, [asked]);
+  return <ConnectContext value={() => setAsked(true)}>{children}</ConnectContext>;
 }
 
 function PlainConnect({ children }: { children: ReactNode }) {
