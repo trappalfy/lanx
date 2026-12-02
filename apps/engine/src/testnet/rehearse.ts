@@ -4,10 +4,11 @@
  *
  *   pnpm rehearse           # what is missing and whether the signatures are read right
  *   pnpm rehearse --trade   # the whole list, needs a funded test wallet
+ *   pnpm rehearse --trade --unified   # the same on a unified account
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid';
-import { DEFAULT_CONFIG, networkOf, roundPx, roundSz, wire } from '@lanx/core';
+import { DEFAULT_CONFIG, networkOf, roundPx, roundSz, USDC_TOKEN, wire } from '@lanx/core';
 import type { PositionRow } from '@lanx/db';
 import { approveAgentTypedData, approveBuilderFeeTypedData, hlInfo, loadAccount, loadAgents, loadBuilderApproval, loadMarkets, sendUserAction, type Market, type UserAction } from '@lanx/feeds';
 import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
@@ -57,6 +58,22 @@ const markets = new Map((await loadMarkets({ dexes: ['xyz'], minVolume24h: 0, mi
 const btc = markets.get('BTC') as Market;
 const funds = async (a: string) => (await loadAccount(a, '', o)).freeUsdc;
 console.log(`trader ${trader.address}\nbuilder ${builder.address}`);
+// A transfer from the website lands on spot, which cannot back a perp in a standard account.
+if (process.argv.includes('--trade')) {
+  const unified = process.argv.includes('--unified');
+  const had = (await loadAccount(user, '', o).catch(() => null))?.mode;
+  if (had && unified !== (had === 'unified')) {
+    await raw(trader).userSetAbstraction({ user, abstraction: unified ? 'unifiedAccount' : 'disabled' });
+    await sleep(3000);
+  }
+  console.log(`account mode ${(await loadAccount(user, '', o)).mode}`);
+  for (const w of [trader, builder]) {
+    const { balances } = await hlInfo<{ balances: { coin: string; total: string; hold: string }[] }>({ type: 'spotClearinghouseState', user: w.address }, o);
+    const usdc = balances.find((b) => b.coin === 'USDC');
+    const free = usdc ? Number(usdc.total) - Number(usdc.hold) : 0;
+    if (free >= 1 && (await loadAccount(w.address, '', o)).mode === 'standard') await raw(w).usdClassTransfer({ amount: wire(free), toPerp: true });
+  }
+}
 const [tf, bf] = [await funds(user), await funds(builder.address)];
 console.log(`trader ${tf} USDC, builder ${bf} USDC, BTC ${btc.mark}, ${markets.size} markets`);
 
@@ -159,7 +176,11 @@ async function life(m: Market): Promise<void> {
 
   // A trigger above the price fires at once, as a gap through the stop would.
   p.stopCloid = await exec.setStop(p, m, roundPx(m.mark * 1.02, m.szDecimals)).catch((e: unknown) => (console.log('     stop above the price:', errText(e)), p.stopCloid));
-  await sleep(4000);
+  // XYZ prices move rarely on the testnet, and a stop fires on a new price.
+  for (let i = 0; i < 30; i++) {
+    await sleep(2000);
+    if ((await exec.actual(p, m, true))?.size === 0) break;
+  }
   const b = await exec.actual(p, m, true);
   if (b?.size === 0) check(`${n} a fired stop is recognised as ours`, b.stopFilled && !b.foreign, b);
   else {
@@ -171,9 +192,48 @@ async function life(m: Market): Promise<void> {
   check(`${n} nothing left on the exchange`, (await openOrders(m.dex)).every((x) => x.coin !== m.coin) && (await exec.actual(p, m, true))?.size === 0);
 }
 
+/** The XYZ books on the testnet are empty, so the builder account quotes both sides with its own play money. */
+async function quoted(m: Market, f: () => Promise<void>): Promise<void> {
+  const c = raw(builder);
+  const side = (b: boolean) => ({ a: m.asset, b, p: wire(roundPx(m.mark * (b ? 0.995 : 1.005), m.szDecimals)), s: wire(size(m, 90)), r: false, t: { limit: { tif: 'Gtc' as const } } });
+  const cancel = async () => {
+    const mine = await hlInfo<{ coin: string; oid: number }[]>({ type: 'frontendOpenOrders', user: builder.address, dex: m.dex }, o);
+    const cancels = mine.filter((x) => x.coin === m.coin).map((x) => ({ a: m.asset, o: x.oid }));
+    if (cancels.length) await c.cancel({ cancels });
+  };
+  // Below 100 USDC on the main dex nobody can approve the builder, so as little as possible leaves it and comes back.
+  const move = async (from: string, to: string, usd: number) => {
+    const amount = Math.floor(usd * 100) / 100;
+    if (amount >= 1) await c.sendAsset({ destination: builder.address, sourceDex: from, destinationDex: to, token: USDC_TOKEN.Testnet, amount: wire(amount) });
+  };
+  await move('', m.dex, 12 - (await loadAccount(builder.address, m.dex, o)).freeUsdc);
+  await c.updateLeverage({ asset: m.asset, isCross: false, leverage: Math.min(20, m.maxLeverage) });
+  await cancel();
+  const r = await c.order({ orders: [side(true), side(false)], grouping: 'na' });
+  console.log(`     ${m.coin}: quotes`, JSON.stringify(r.response.data.statuses));
+  try {
+    await f();
+  } finally {
+    await cancel();
+    await sleep(1500);
+    await move(m.dex, '', (await loadAccount(builder.address, m.dex, o)).freeUsdc);
+  }
+}
+
 await step('BTC', () => life(btc));
 const xyz = [...markets.values()].filter((m) => m.dex === 'xyz' && m.marginMode !== 'strictIsolated').sort((a, b) => b.volume24h - a.volume24h)[0];
-if (xyz) await step(xyz.coin, () => life(xyz));
+if (xyz)
+  await step(xyz.coin, () =>
+    quoted(xyz, async () => {
+      // Whatever an earlier run could not close in an empty book.
+      const left = (await loadAccount(user, xyz.dex, o)).positions.find((x) => x.coin === xyz.coin);
+      if (left) {
+        await exec.order({ p: row(xyz), market: xyz, sz: -left.size, mark: xyz.mark, reduceOnly: true, cloid: newCloid(crypto.randomUUID()), slippage: 0.02 });
+        await sleep(6000);
+      }
+      await life(xyz);
+    }),
+  );
 
 await step('a trade by hand', async () => {
   const eth = markets.get('ETH') as Market;
