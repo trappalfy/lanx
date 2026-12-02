@@ -1,0 +1,27 @@
+.dialog {
+  width: min(320px, calc(100vw - 32px));
+  margin: auto;
+  padding: 18px;
+  border: 1px solid rgba(151, 252, 228, 0.18);
+  border-radius: 18px;
+  background: #072a25;
+  color: inherit;
+}
+.dialog::backdrop {
+  background: rgba(2, 14, 12, 0.7);
+}
+.dialog p {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.dialog button {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 11px;
+  text-align: left;
+  font-size: 15px;
+}
+.dialog button:hover {
+  background: rgba(151, 252, 228, 0.08);
+}
