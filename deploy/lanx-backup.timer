@@ -1,0 +1,9 @@
+[Unit]
+Description=Lanx database copy, every night
+
+[Timer]
+OnCalendar=*-*-* 03:20:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

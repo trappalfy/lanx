@@ -1,0 +1,10 @@
+[Unit]
+Description=Lanx watch
+
+[Service]
+Type=oneshot
+User=lanx
+EnvironmentFile=/etc/lanx/watch.env
+Environment=STATE_FILE=/var/lib/lanx/watch
+StateDirectory=lanx
+ExecStart=/opt/lanx/deploy/watch.sh

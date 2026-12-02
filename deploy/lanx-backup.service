@@ -1,0 +1,8 @@
+[Unit]
+Description=Lanx database copy
+
+[Service]
+Type=oneshot
+User=lanx
+EnvironmentFile=/etc/lanx/backup.env
+ExecStart=/opt/lanx/deploy/backup.sh

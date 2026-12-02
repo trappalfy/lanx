@@ -1,0 +1,35 @@
+# Two copies on one server: lanx-engine@a and lanx-engine@b. One leads, the other waits and takes over.
+[Unit]
+Description=Lanx engine (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lanx
+Group=lanx
+WorkingDirectory=/opt/lanx/apps/engine
+EnvironmentFile=/etc/lanx/engine.env
+ExecStart=/opt/lanx/apps/engine/node_modules/.bin/tsx src/index.ts
+Restart=always
+RestartSec=5
+# The engine finishes orders in flight before it stops.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+SyslogIdentifier=lanx-engine-%i
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+# No memory dumps: trading keys are in memory while an order is signed.
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
