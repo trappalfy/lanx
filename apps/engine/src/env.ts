@@ -21,7 +21,9 @@ export interface Env {
   encKeyVersion: number;
   /** Older master keys, kept only until every row is sealed with the current one. */
   oldEncKeys: Map<number, Buffer>;
+  /** Needed in live mode when there is a fee. */
   builder: `0x${string}` | null;
+  /** Tenths of a basis point. 0 is no fee: orders go out without the code and nobody approves anything. */
   builderFeeF: number;
   alertWebhook: string | null;
   ledgerContract: `0x${string}` | null;
@@ -48,6 +50,14 @@ function oldKeys(raw: string | undefined): Map<number, Buffer> {
   return out;
 }
 
+/** Hyperliquid takes whole numbers up to 100 (0.1%) on perps. */
+function feeF(raw: string | undefined): number {
+  if (!raw?.trim()) return 50;
+  const v = Number(raw);
+  if (!Number.isInteger(v) || v < 0 || v > 100) throw new Error('LANX_BUILDER_FEE_F must be a whole number from 0 to 100');
+  return v;
+}
+
 export function loadEnv(e: NodeJS.ProcessEnv = process.env): Env {
   const mode = (e.ENGINE_MODE || 'paper') as Mode;
   if (mode !== 'paper' && mode !== 'live') throw new Error('ENGINE_MODE must be paper or live');
@@ -56,7 +66,8 @@ export function loadEnv(e: NodeJS.ProcessEnv = process.env): Env {
   if (encKey && encKey.length !== 32) throw new Error('AGENT_KEY_ENC_KEY must be 32 bytes in base64');
   if (mode === 'live' && !encKey) throw new Error('AGENT_KEY_ENC_KEY is required in live mode');
   const builder = hex(e.LANX_BUILDER_ADDRESS, 20);
-  if (mode === 'live' && !builder) throw new Error('LANX_BUILDER_ADDRESS is required in live mode');
+  const builderFeeF = feeF(e.LANX_BUILDER_FEE_F);
+  if (mode === 'live' && builderFeeF > 0 && !builder) throw new Error('LANX_BUILDER_ADDRESS is required in live mode');
   const hlApi = e.HL_API_URL || 'https://api.hyperliquid.xyz';
   const hlWs = e.HL_WS_URL || 'wss://api.hyperliquid.xyz/ws';
   const network = networkOf(hlApi);
@@ -76,7 +87,7 @@ export function loadEnv(e: NodeJS.ProcessEnv = process.env): Env {
     encKeyVersion: Number(e.AGENT_KEY_VERSION) || 1,
     oldEncKeys: oldKeys(e.AGENT_KEY_ENC_KEYS_OLD),
     builder,
-    builderFeeF: Number(e.LANX_BUILDER_FEE_F) || 50,
+    builderFeeF,
     alertWebhook: e.ALERT_WEBHOOK_URL || null,
     ledgerContract: hex(e.LEDGER_CONTRACT, 20),
     ledgerSignerKey: hex(e.LEDGER_SIGNER_KEY, 32),

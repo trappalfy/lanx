@@ -23,7 +23,8 @@ interface Deps {
   apiUrl: string;
   network: HlNetwork;
   cfg: CoreConfig;
-  builder: `0x${string}`;
+  /** Null, or a fee of 0, sends orders without the code. */
+  builder: `0x${string}` | null;
   builderFeeF: number;
   /** The trading key of an account, decrypted for this call only. */
   signer: (user: string) => Promise<LocalAccount>;
@@ -131,6 +132,7 @@ export function liveExecutor(d: Deps): Executor {
   }
 
   async function approved(user: string): Promise<boolean> {
+    if (!d.builder || d.builderFeeF === 0) return false;
     const c = approvals.get(user);
     if (c && Date.now() - c.at < APPROVAL_MS) return c.ok;
     const ok = (await loadBuilderApproval(user, d.builder, opts)) >= d.builderFeeF / 1e5 - 1e-12;
@@ -194,7 +196,7 @@ export function liveExecutor(d: Deps): Executor {
     const c = await client(p.userAddress);
     const body = { orders: [order], grouping: 'na' as const };
     // Protecting the budget comes before the fee: without the approval the order goes out without the code.
-    if (await approved(p.userAddress).catch(() => false)) {
+    if (d.builder && (await approved(p.userAddress).catch(() => false))) {
       try {
         return await c.order({ ...body, builder: { b: d.builder, f: d.builderFeeF } }, { expiresAfter: Date.now() + ORDER_LIFE_MS });
       } catch (e) {

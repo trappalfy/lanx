@@ -47,6 +47,14 @@ describe('env', () => {
     expect(() => loadEnv({ ...base, ENGINE_MODE: 'live', AGENT_KEY_ENC_KEY: KEY.toString('base64') })).toThrow(/BUILDER/);
     expect(() => loadEnv({ ...base, ENGINE_MODE: 'test' })).toThrow();
   });
+  it('a fee of 0 is no fee, and then live needs no builder', () => {
+    expect(loadEnv({ ...base, LANX_BUILDER_FEE_F: '0' })).toMatchObject({ builderFeeF: 0, builder: null });
+    const live = loadEnv({ ...base, ENGINE_MODE: 'live', AGENT_KEY_ENC_KEY: KEY.toString('base64'), LANX_BUILDER_FEE_F: '0' });
+    expect(live).toMatchObject({ mode: 'live', builderFeeF: 0 });
+    expect(live.cfg.lanxFee).toBe(0);
+    expect(loadEnv({ ...base, LANX_BUILDER_FEE_F: ' ' }).builderFeeF).toBe(50);
+    for (const bad of ['x', '-1', '0.5', '101']) expect(() => loadEnv({ ...base, LANX_BUILDER_FEE_F: bad })).toThrow(/LANX_BUILDER_FEE_F/);
+  });
   it('the network follows the API address', () => {
     expect(loadEnv(base).network).toBe('Mainnet');
     expect(loadEnv({ ...base, HL_API_URL: 'https://api.hyperliquid-testnet.xyz', HL_WS_URL: 'wss://api.hyperliquid-testnet.xyz/ws' }).network).toBe('Testnet');

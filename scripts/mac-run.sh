@@ -14,7 +14,7 @@ case "${1:-}" in
   web) cd "$app/apps/web" && exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100 ;;
   # Holds the Mac awake on the charger for as long as this process lives. Changes no setting.
   awake) exec caffeinate -s ;;
-  backup) BACKUP_DIR="$home/backups" exec bash "$app/deploy/backup.sh" ;;
+  backup) BACKUP_DIR="$home/backups/$ENGINE_MODE" exec bash "$app/deploy/backup.sh" ;;
   watch)
     said="$(STATUS_URL=http://127.0.0.1:3100/api/status STATE_FILE="$home/watch" bash "$app/deploy/watch.sh")"
     [ -z "$said" ] && exit 0

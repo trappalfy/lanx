@@ -1,14 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAccount } from 'wagmi';
-import { KINDS, ERR, type Kind } from '@lanx/core';
+import { budgetPresets, DEFAULT_CONFIG, KINDS, ERR, type Kind } from '@lanx/core';
 import { MiniPayoff, PayoffChart } from '@/components/payoff/PayoffChart';
 import { useEngineStatus } from '@/components/site/EngineStatus';
 import { GAP } from '@/lib/copy';
 import { fmtPct, fmtPx, fmtSize, fmtUsd } from '@/lib/format';
 import { site } from '@/lib/site';
-import { PRESETS, useTicket } from '@/lib/client/ticket';
+import { useTicket } from '@/lib/client/ticket';
 import { decimal, useHlAccount, useIntent, usePositions } from '@/lib/client/trade';
 import { useConnectWallet } from '@/lib/client/wallet';
 import { useOnboardingState } from './Onboarding';
@@ -34,6 +34,16 @@ export function Ticket({ model }: { model: TicketModel }) {
     set({ budget: b });
     setText(String(b));
   };
+
+  const { minBudgetUsd, maxBudgetUsd, lanxFee } = model.cfg ?? DEFAULT_CONFIG;
+  const presets = budgetPresets({ minBudgetUsd, maxBudgetUsd });
+  // The budget the ticket starts with may be over the limit the server has set.
+  useEffect(() => {
+    const first = budgetPresets({ minBudgetUsd, maxBudgetUsd })[0];
+    if (first === undefined || useTicket.getState().budget <= maxBudgetUsd) return;
+    useTicket.getState().set({ budget: first });
+    setText(String(first));
+  }, [minBudgetUsd, maxBudgetUsd]);
 
   const free = account.data ? account.data.freeUsdc + account.data.movableUsdc : null;
   const short = !paper && quote && free !== null && free < quote.needs ? quote.needs - free : 0;
@@ -118,7 +128,7 @@ export function Ticket({ model }: { model: TicketModel }) {
             }}
           />
           <div className={styles.presets} role="group" aria-label="Budget presets">
-            {PRESETS.map((p) => (
+            {presets.map((p) => (
               <button key={p} type="button" aria-pressed={budget === p} onClick={() => setBudget(p)}>
                 ${p}
               </button>
@@ -206,7 +216,7 @@ export function Ticket({ model }: { model: TicketModel }) {
         </div>
         <div>
           <dt>Lanx fee</dt>
-          <dd>0.05% per order</dd>
+          <dd>{lanxFee > 0 ? `${fmtPct(lanxFee, 2, false)} per order` : 'None'}</dd>
         </div>
         <div>
           <dt>Needs on Hyperliquid</dt>

@@ -3,6 +3,8 @@
 #
 #   bash scripts/mac.sh on      start, or update the running copy to the last commit
 #   bash scripts/mac.sh off     stop, save the data into .data/mac, remove everything else
+#   bash scripts/mac.sh live 0xWALLET   real money for this one wallet, in a database of its own; asks first
+#   bash scripts/mac.sh paper           back to paper; refuses while real positions are open
 #   bash scripts/mac.sh status
 #
 # No system setting is changed. The running copy sits in ~/.lanx, because launchd may not read the
@@ -21,7 +23,38 @@ port=5498
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 loaded() { launchctl print "$domain/fun.lanx.$1" >/dev/null 2>&1; }
-sql() { (set -a && . "$home/env" && "$pg/psql" "$DATABASE_URL" -Atqc "$1"); }
+
+sql_in() { (set -a && . "$home/env" && "$pg/psql" "${DATABASE_URL%/*}/$1" -Atqc "$2"); }
+has_db() { [ "$(sql_in postgres "select count(*) from pg_database where datname='$1'")" = 1 ]; }
+open_real() { # fails, and never says 0, when the database cannot be asked
+  local n
+  n="$(sql_in postgres "select count(*) from pg_database where datname='lanx_live'")" || return 1
+  if [ "$n" = 1 ]; then n="$(sql_in lanx_live "select to_regclass('positions') is not null")" || return 1; fi
+  if [ "$n" = t ]; then sql_in lanx_live "select count(*) from positions where not paper and status <> 'closed'"; else echo 0; fi
+}
+
+put() { # KEY=value lines into the settings; a bare KEY takes the line out
+  local l
+  (
+    umask 077
+    cp "$home/env" "$home/env.new"
+    for l in "$@"; do
+      grep -v "^${l%%=*}=" "$home/env.new" >"$home/env.tmp" || true
+      case "$l" in *=*) echo "$l" >>"$home/env.tmp" ;; esac
+      mv "$home/env.tmp" "$home/env.new"
+    done
+    mv "$home/env.new" "$home/env"
+  )
+}
+paper_env() {
+  put "DATABASE_URL=$(. "$home/env" && echo "${DATABASE_URL%/*}/lanx")" ENGINE_MODE=paper ALLOWED_ADDRESSES MIN_BUDGET_USD MAX_BUDGET_USD MAX_TOTAL_OPEN_BUDGET_USD LANX_BUILDER_FEE_F
+}
+
+make_db() { # an empty one is filled from the copy saved by the last off
+  has_db "$1" && return 0
+  sql_in postgres "create database $1"
+  if [ -f "$saved/$1.dump" ]; then (set -a && . "$home/env" && DATABASE_URL="${DATABASE_URL%/*}/$1" PATH="$pg:$PATH" bash "$home/app/deploy/restore.sh" "$saved/$1.dump"); fi
+}
 
 snapshot() {
   [ -f "$before/taken" ] && return 0
@@ -83,6 +116,8 @@ on() {
   if [ ! -f "$home/env" ]; then
     if [ -f "$root/.env.mac" ]; then
       install -m 600 "$root/.env.mac" "$home/env"
+      # Real money is switched on by hand every time.
+      paper_env
     else
       local pass
       pass="$(openssl rand -hex 24)"
@@ -126,17 +161,45 @@ V
 
   loaded db || start db
   wait_db
-  if ! "$pg/psql" "${DATABASE_URL%/lanx}/postgres" -Atqc "select 1 from pg_database where datname='lanx'" | grep -q 1; then
-    "$pg/psql" "${DATABASE_URL%/lanx}/postgres" -qc 'create database lanx'
-    if [ -f "$saved/lanx.dump" ]; then PATH="$pg:$PATH" bash "$home/app/deploy/restore.sh" "$saved/lanx.dump"; fi
-  fi
+  make_db lanx
+  if [ -f "$saved/lanx_live.dump" ]; then make_db lanx_live; fi
   # One engine at a time, so one of the two always leads.
   for j in engine-b engine-a web awake watch backup; do
     stop $j
     start $j
     [ $j = engine-b ] && sleep 15
   done
+  if [ "$ENGINE_MODE" = paper ] && [ "$(open_real)" != 0 ]; then echo "WARNING: $(open_real) real positions are open and nobody looks after them. Run mac.sh live with your wallet."; fi
   status
+}
+
+restart_with() { # the two engines and the site, so that none of them keeps the old settings
+  for j in watch engine-a engine-b web; do stop $j; done
+  "$@"
+  for j in engine-a web engine-b watch; do start $j; done
+  for _ in $(seq 1 60); do curl -fsS -m 5 http://127.0.0.1:3100/api/status 2>/dev/null | grep -q "\"mode\":\"$mode\"" && break; sleep 2; done
+  status
+}
+
+live() {
+  local wallet="${1:-}"
+  echo "$wallet" | grep -Eqi '^0x[0-9a-f]{40}$' || { echo "which wallet? mac.sh live 0x..."; exit 1; }
+  loaded db && [ -f "$home/env" ] || { echo "Lanx is off. First: mac.sh on"; exit 1; }
+  echo "Real money. Lanx will trade on $(. "$home/env" && echo "${HL_API_URL:-https://api.hyperliquid.xyz}") for $wallet only,"
+  echo "from \$5 to \$50 per position, without the Lanx fee. Nothing is traded until that wallet opens a position."
+  read -r -p "Type live to continue: " said
+  [ "$said" = live ] || { echo "nothing changed"; exit 1; }
+  make_db lanx_live
+  mode=live
+  restart_with put "DATABASE_URL=$(. "$home/env" && echo "${DATABASE_URL%/*}/lanx_live")" ENGINE_MODE=live "ALLOWED_ADDRESSES=$wallet" MIN_BUDGET_USD=5 MAX_BUDGET_USD=50 \
+    MAX_TOTAL_OPEN_BUDGET_USD=100 LANX_BUILDER_FEE_F=0 "AGENT_KEY_ENC_KEY=$(k="$(sed -n 's/^AGENT_KEY_ENC_KEY=//p' "$home/env")" && echo "${k:-$(openssl rand -base64 32)}")"
+}
+
+paper() {
+  loaded db && [ -f "$home/env" ] || { echo "Lanx is off. First: mac.sh on"; exit 1; }
+  [ "$(open_real)" = 0 ] || { echo "$(open_real) real positions are open. Close them first."; exit 1; }
+  mode=paper
+  restart_with paper_env
 }
 
 status() {
@@ -149,7 +212,7 @@ off() {
     loaded db || { start db; }
     wait_db
     local open
-    open="$(sql "select count(*) from positions where not paper and status <> 'closed'")"
+    open="$(open_real)"
     if [ "$open" != 0 ] && [ "${1:-}" != --force ]; then
       echo "$open real positions are open. Close them first: without the engine only their stop orders stay."
       exit 1
@@ -159,12 +222,16 @@ off() {
   if [ -d "$home/pg" ]; then
     # Nothing is removed until the copy is on the disk and can be read.
     (umask 077 && mkdir -p "$saved")
-    local out
-    out="$(set -a && . "$home/env" && PATH="$pg:$PATH" BACKUP_DIR="$saved" bash "$home/app/deploy/backup.sh")"
-    ln -f "$out" "$saved/lanx.dump"
+    local out d dbs
+    dbs="$(sql_in postgres "select datname from pg_database where datname in ('lanx', 'lanx_live') order by 1")"
+    [ -n "$dbs" ] || { echo "no databases found, nothing is removed"; exit 1; }
+    for d in $dbs; do
+      out="$(set -a && . "$home/env" && DATABASE_URL="${DATABASE_URL%/*}/$d" PATH="$pg:$PATH" BACKUP_DIR="$saved/$d" bash "$home/app/deploy/backup.sh")"
+      ln -f "$out" "$saved/$d.dump"
+      log "data saved: $out"
+    done
     # Not next to the copy: one day it holds the key that opens the trading keys in it.
     install -m 600 "$home/env" "$root/.env.mac"
-    log "data saved: $out"
     stop db
   fi
   for j in $jobs; do rm -f "$agents/fun.lanx.$j.plist"; done
@@ -193,7 +260,9 @@ check() { # the Mac against the snapshot
 case "${1:-}" in
   on) on ;;
   off) off "${2:-}" ;;
+  live) live "${2:-}" ;;
+  paper) paper ;;
   status) status ;;
   check) check ;;
-  *) echo "usage: mac.sh on | off [--force] | status"; exit 1 ;;
+  *) echo "usage: mac.sh on | off [--force] | live 0xWALLET | paper | status"; exit 1 ;;
 esac

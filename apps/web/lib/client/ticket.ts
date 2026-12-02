@@ -3,8 +3,6 @@
 import { create } from 'zustand';
 import type { Kind } from '@lanx/core';
 
-export const PRESETS = [20, 50, 100, 250];
-
 interface TicketState {
   coin: string;
   kind: Kind;

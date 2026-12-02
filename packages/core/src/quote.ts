@@ -65,6 +65,12 @@ export const ERR = {
   keyExpires: (d: number) => `Your trading key expires in ${d} days. Renew`,
 } as const;
 
+/** Budget buttons in the ticket: up to four round amounts inside the limits. */
+export function budgetPresets(cfg: Pick<CoreConfig, 'minBudgetUsd' | 'maxBudgetUsd'>): number[] {
+  const fit = [5, 10, 20, 50, 100, 250, 500].filter((b) => b >= cfg.minBudgetUsd && b <= cfg.maxBudgetUsd);
+  return fit.length > 0 ? fit.slice(0, 4) : [cfg.minBudgetUsd];
+}
+
 /** Smallest budget for which one rebalance step is both tradable and at least one lot. */
 export function minTradableBudget(
   price: number,

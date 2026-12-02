@@ -16,6 +16,7 @@ interface Action { type: string; orders?: { a: number; b: boolean; p: string; s:
 let server: Server;
 let url = '';
 let sent: Action[] = [];
+let asked: string[] = [];
 let bodies: { action: Action; nonce: number; signature: unknown; expiresAfter?: number }[] = [];
 let info: Record<string, unknown> = {};
 const DOWN = Symbol('this info request fails');
@@ -33,6 +34,7 @@ beforeAll(async () => {
     req.on('end', () => {
       const b = JSON.parse(raw) as { type?: string; action?: Action };
       let out: { status: number; body: unknown };
+      if (req.url === '/info') asked.push(b.type as string);
       if (req.url === '/info') out = info[b.type as string] === DOWN ? { status: 502, body: {} } : { status: 200, body: info[b.type as string] ?? null };
       else {
         const a = b.action as Action;
@@ -54,6 +56,7 @@ let exec: Executor;
 const make = (network: 'Mainnet' | 'Testnet') => liveExecutor({ apiUrl: url, network, cfg: DEFAULT_CONFIG, builder: BUILDER, builderFeeF: 50, signer: async () => agent });
 beforeEach(() => {
   sent = [];
+  asked = [];
   bodies = [];
   info = { maxBuilderFee: 50, userFillsByTime: [], userFunding: [], clearinghouseState: perp([]), userAbstraction: 'default', orderStatus: { status: 'unknownOid' }, frontendOpenOrders: [] };
   onOrder = () => filled('0.01', '100010');
@@ -100,6 +103,15 @@ describe('live order', () => {
     expect(f.sz).toBe(0.01);
   });
 
+  it('without a fee there is no code and nobody is asked about an approval', async () => {
+    const exec = liveExecutor({ apiUrl: url, network: 'Mainnet', cfg: DEFAULT_CONFIG, builder: null, builderFeeF: 0, signer: async () => agent });
+    const cloid = newCloid(p().id);
+    info.userFillsByTime = [fill(cloid, { fee: '0.45', builderFee: undefined })];
+    const f = await exec.order({ p: p(), market: BTC, sz: 0.01, mark: 100_000, reduceOnly: false, cloid, slippage: 0.003 });
+    expect(sent[0]?.builder).toBeUndefined();
+    expect(asked).not.toContain('maxBuilderFee');
+    expect(f.builderFee).toBe(0);
+  });
   it('no liquidity is no fill, any other refusal is an error', async () => {
     onOrder = () => ok({ type: 'order', data: { statuses: [{ error: 'Order could not immediately match against any resting orders. asset=0' }] } });
     const r = { p: p(), market: BTC, sz: 0.01, mark: 100_000, reduceOnly: false, cloid: newCloid(p().id), slippage: 0.003 };

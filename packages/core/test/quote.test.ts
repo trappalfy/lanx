@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandFor, classFromCategory, configFromEnv, DEFAULT_CONFIG, ERR, minTradableBudget, quote, requiredUsdc, sizeCapFor, sizeDrifted, type MarketSpec } from '../src';
+import { bandFor, budgetPresets, classFromCategory, configFromEnv, DEFAULT_CONFIG, ERR, minTradableBudget, quote, requiredUsdc, sizeCapFor, sizeDrifted, type MarketSpec } from '../src';
 
 const btc: MarketSpec = { coin: 'BTC', dex: '', szDecimals: 5, maxLeverage: 40, cls: 'crypto', category: '' };
 const nvda: MarketSpec = { coin: 'xyz:NVDA', dex: 'xyz', szDecimals: 3, maxLeverage: 10, cls: 'stocks', category: 'stocks' };
@@ -109,5 +109,13 @@ describe('config', () => {
     expect(classFromCategory('xyz', 'commodities')).toBe('commodities');
     expect(classFromCategory('xyz', 'crypto')).toBe('crypto');
     expect(classFromCategory('xyz', 'FX')).toBe('indices');
+  });
+});
+
+describe('budget presets', () => {
+  it('are the usual four at the usual limits, and only what the limits allow otherwise', () => {
+    expect(budgetPresets(DEFAULT_CONFIG)).toEqual([20, 50, 100, 250]);
+    expect(budgetPresets({ minBudgetUsd: 5, maxBudgetUsd: 50 })).toEqual([5, 10, 20, 50]);
+    expect(budgetPresets({ minBudgetUsd: 30, maxBudgetUsd: 40 })).toEqual([30]);
   });
 });

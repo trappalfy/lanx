@@ -51,7 +51,7 @@ const agents = vault ? new Agents(db, vault, env.cfg, env.hlApi, alert, (u) => e
 const live = env.mode === 'live';
 
 const exec =
-  live && agents && env.builder
+  live && agents
     ? liveExecutor({ apiUrl: env.hlApi, network: env.network, cfg: env.cfg, builder: env.builder, builderFeeF: env.builderFeeF, signer: (u) => agents.signer(u) })
     : paperExecutor(env.cfg.lanxFee);
 
@@ -63,7 +63,7 @@ engine = new Engine({
     live,
     allow: env.allow,
     keyWorks: (u) => agents !== null && agents.usable(u, Date.now()) !== null,
-    feeApproved: async (u) => env.builder !== null && (await loadBuilderApproval(u, env.builder, { baseUrl: env.hlApi })) >= env.builderFeeF / 1e5 - 1e-12,
+    feeApproved: async (u) => env.builderFeeF === 0 || (env.builder !== null && (await loadBuilderApproval(u, env.builder, { baseUrl: env.hlApi })) >= env.builderFeeF / 1e5 - 1e-12),
   }),
 });
 
