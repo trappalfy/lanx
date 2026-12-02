@@ -34,12 +34,18 @@ export function tradableDelta(
 export interface MarginInput {
   budget: number;
   loss: number;
+  /** Positive when long, negative when short. */
   hedgeNotional: number;
   /** Market maximum leverage: maintenance is half of initial at max leverage. */
   maxLeverage: number;
 }
 
-/** Isolated margin to keep so liquidation sits beyond the floor. */
+/**
+ * Isolated margin to keep so liquidation sits beyond the stop. Maintenance is counted at the stop
+ * price: for a short that price is higher than now, by what is left of the budget in notional.
+ */
 export function marginTarget(i: MarginInput): number {
-  return Math.max(0, i.budget - i.loss) + i.hedgeNotional / (2 * i.maxLeverage);
+  const left = Math.max(0, i.budget - i.loss);
+  const notional = Math.abs(i.hedgeNotional) + (i.hedgeNotional < 0 ? left : 0);
+  return left + notional / (2 * i.maxLeverage);
 }

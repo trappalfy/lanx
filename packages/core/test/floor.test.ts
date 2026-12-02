@@ -69,8 +69,22 @@ describe('rebalance', () => {
   });
 });
 
-it('margin keeps liquidation beyond the floor', () => {
-  const m = marginTarget({ budget: 100, loss: 40, hedgeNotional: 2000, maxLeverage: 20 });
-  expect(m).toBe(60 + 50);
-  expect(marginTarget({ budget: 100, loss: 140, hedgeNotional: 0, maxLeverage: 20 })).toBe(0);
+describe('margin keeps liquidation beyond the stop', () => {
+  it('covers what is left of the budget and the maintenance margin', () => {
+    expect(marginTarget({ budget: 100, loss: 40, hedgeNotional: 2000, maxLeverage: 20 })).toBe(60 + 50);
+    expect(marginTarget({ budget: 100, loss: 140, hedgeNotional: 0, maxLeverage: 20 })).toBe(0);
+  });
+  it('counts the maintenance margin at the stop price, where a short needs more', () => {
+    expect(marginTarget({ budget: 100, loss: 40, hedgeNotional: -2000, maxLeverage: 20 })).toBe(60 + 2060 / 40);
+  });
+  it('holds for both sides, at every size and leverage', () => {
+    for (const side of [1, -1]) for (const [S, q, maxLeverage] of [[59_500, 0.0026, 40], [4000, 0.04, 20], [150, 8, 10], [2, 400, 3]] as const) for (const loss of [0, 4, 9]) {
+      const h = side * q;
+      const margin = marginTarget({ budget: 10, loss, hedgeNotional: h * S, maxLeverage });
+      const stop = backstopPrice(S, h, 10, loss, 0) as number;
+      // Hyperliquid liquidates when equity falls below |size| * price / (2 * max leverage).
+      const equityAtStop = margin + h * (stop - S);
+      expect(equityAtStop).toBeGreaterThanOrEqual((q * stop) / (2 * maxLeverage) - 1e-9);
+    }
+  });
 });

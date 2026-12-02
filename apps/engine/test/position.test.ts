@@ -2,7 +2,7 @@ import { hedgeTarget, yearsBetween } from '@lanx/core';
 import { describe, expect, it } from 'vitest';
 import type { Actual, Executor } from '../src/hl/executor';
 import { paperExecutor } from '../src/hl/paper';
-import { closePosition, resync, tickPosition, trade } from '../src/loop/position';
+import { closePosition, resync, tickPosition, topUpMargin, trade } from '../src/loop/position';
 import { BTC, DAY, T0, at, context, position, surface } from './helpers';
 
 const target = (p: ReturnType<typeof position>, S: number, now = T0) => hedgeTarget(p.kind, p.q, { S, K: p.strike, T: yearsBetween(now, p.expiry.getTime()), sigma: 0.6 });
@@ -247,5 +247,30 @@ describe('reconciliation', () => {
     await resync(p, BTC, 100_000, ctx);
     expect(p).toMatchObject({ status: 'open', held: 0.05, feesUsd: 3, note: null });
     expect(p.resyncAt?.getTime()).toBe(T0);
+  });
+});
+
+describe('margin', () => {
+  const short = (marginUsd: number) => position({ kind: 'down', budgetUsd: 10, held: -0.00262, cashUsd: 155.83, marginUsd });
+  const asked = async (p: ReturnType<typeof position>) => {
+    const { ctx } = context();
+    const targets: number[] = [];
+    ctx.exec = { ...ctx.exec, ensureMargin: async (_p, _m, t) => (targets.push(t), t) };
+    await topUpMargin(p, BTC, 59_483, ctx);
+    return targets;
+  };
+
+  it('tops up a short whose liquidation is nearer than its stop', async () => {
+    // Real numbers from the first mainnet Down: 11.8867 of margin left liquidation 52 under the stop.
+    const t = await asked(short(11.8867));
+    expect(t).toHaveLength(1);
+    // Maintenance at the stop price: (155.85 + 10) / 80.
+    expect(t[0]).toBeGreaterThan(10 + 165.8 / 80);
+  });
+
+  it('asks for a dollar of room, so a small shortfall is not skipped, and then stays quiet', async () => {
+    const need = 10 + (0.00262 * 59_483 + 10) / 80;
+    expect((await asked(short(need - 0.01)))[0]).toBeGreaterThan(need + 0.9);
+    expect(await asked(short(need + 0.2))).toEqual([]);
   });
 });

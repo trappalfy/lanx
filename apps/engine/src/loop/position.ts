@@ -25,6 +25,8 @@ export interface PosCtx {
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const RETRY_MS = 60_000;
+/** USD asked above the margin needed, so a shortfall under the smallest top-up is never left standing. */
+const MARGIN_ROOM = 1;
 /** Each retry of a close accepts a worse price. */
 const CLOSE_SLIPPAGE = [1, 3, 10];
 
@@ -130,10 +132,10 @@ export async function placeStop(p: PositionRow, market: Market, mark: number, ct
 export async function topUpMargin(p: PositionRow, market: Market, mark: number, ctx: PosCtx): Promise<void> {
   const key = `margin:${p.id}`;
   if (p.held === 0 || ctx.now() < (ctx.retryAt.get(key) ?? 0)) return;
-  const want = marginTarget({ budget: p.budgetUsd, loss: p.lossUsd, hedgeNotional: Math.abs(p.held) * mark, maxLeverage: market.maxLeverage });
-  if (p.marginUsd >= want * 0.98) return;
+  const want = marginTarget({ budget: p.budgetUsd, loss: p.lossUsd, hedgeNotional: p.held * mark, maxLeverage: market.maxLeverage });
+  if (p.marginUsd >= want) return;
   try {
-    const got = await ctx.exec.ensureMargin(p, market, want);
+    const got = await ctx.exec.ensureMargin(p, market, want + Math.max(MARGIN_ROOM, want * 0.02));
     if (got > p.marginUsd + 0.5) {
       p.marginUsd = got;
       await note(p, 'margin', mark, got, ctx);
