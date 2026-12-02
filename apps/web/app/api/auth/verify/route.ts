@@ -11,7 +11,8 @@ export async function POST(req: Request) {
   if (!b?.message || !b.signature || b.message.length > 2000) return fail(400, 'Bad request.');
 
   const m = parseSiweMessage(b.message);
-  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
+  // Not x-forwarded-host: whoever calls can set it, and then a message signed for another site would pass.
+  const host = req.headers.get('host');
   const nonce = s.nonce;
   s.nonce = undefined;
   const ok =
