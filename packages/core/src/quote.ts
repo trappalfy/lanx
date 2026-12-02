@@ -58,6 +58,7 @@ export const ERR = {
     `Not enough free USDC on Hyperliquid. Add $${x} or lower the budget.`,
   alreadyHeld: (coin: string) =>
     `You already hold ${coin} on this account. Close it first or use another wallet.`,
+  closedTest: 'Lanx is in a closed test. This wallet is not on the list yet.',
   moved: 'Price moved. Review the new size.',
   attention: (coin: string) =>
     `Your position on ${coin} changed outside Lanx. Close it or resync.`,

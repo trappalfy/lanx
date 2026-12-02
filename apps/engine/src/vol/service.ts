@@ -6,7 +6,6 @@ import { errText, log } from '../log';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const MIN_VOLUME = 2_000_000;
 const MIN_LEVERAGE = 5;
 
 /** Volatility, refreshed hourly and published so the ticket prices exactly like the engine. */
@@ -67,7 +66,7 @@ export class VolService {
     for (const r of await this.db.select().from(volSurfaces)) this.surfaces.set(r.coin, { s: r.surface, at: r.updatedAt.getTime() });
     while (!this.stopped) {
       const now = Date.now();
-      const offered = this.feed.all().filter((m) => m.volume24h >= MIN_VOLUME && m.maxLeverage >= MIN_LEVERAGE && m.marginMode !== 'strictIsolated');
+      const offered = this.feed.all().filter((m) => m.volume24h >= this.cfg.minVolume24h && m.maxLeverage >= MIN_LEVERAGE && m.marginMode !== 'strictIsolated');
       const used = inUse();
       const coins = [...used, ...offered.map((m) => m.coin).filter((c) => !used.has(c))];
       const due = coins.find((c) => now - (this.surfaces.get(c)?.at ?? 0) > HOUR && now > (this.retryAt.get(c) ?? 0));

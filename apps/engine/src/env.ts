@@ -1,4 +1,4 @@
-import { configFromEnv, type CoreConfig } from '@lanx/core';
+import { configFromEnv, networkOf, parseAllowlist, type Allowlist, type CoreConfig, type HlNetwork } from '@lanx/core';
 
 export type Mode = 'paper' | 'live';
 
@@ -12,6 +12,9 @@ export interface Env {
   closeAll: boolean;
   hlApi: string;
   hlWs: string;
+  network: HlNetwork;
+  /** Closed test: only these accounts may open in live mode. Null is everyone. */
+  allow: Allowlist;
   deriveApi: string;
   /** Required in live mode. */
   encKey: Buffer | null;
@@ -54,14 +57,20 @@ export function loadEnv(e: NodeJS.ProcessEnv = process.env): Env {
   if (mode === 'live' && !encKey) throw new Error('AGENT_KEY_ENC_KEY is required in live mode');
   const builder = hex(e.LANX_BUILDER_ADDRESS, 20);
   if (mode === 'live' && !builder) throw new Error('LANX_BUILDER_ADDRESS is required in live mode');
+  const hlApi = e.HL_API_URL || 'https://api.hyperliquid.xyz';
+  const hlWs = e.HL_WS_URL || 'wss://api.hyperliquid.xyz/ws';
+  const network = networkOf(hlApi);
+  if (networkOf(hlWs) !== network) throw new Error('HL_API_URL and HL_WS_URL are on different networks');
   return {
     mode,
     databaseUrl: e.DATABASE_URL,
     tickMs: Number(e.ENGINE_TICK_MS) || 3000,
     pauseOpens: e.ENGINE_PAUSE_OPENS === 'true',
     closeAll: e.ENGINE_CLOSE_ALL === 'true',
-    hlApi: e.HL_API_URL || 'https://api.hyperliquid.xyz',
-    hlWs: e.HL_WS_URL || 'wss://api.hyperliquid.xyz/ws',
+    hlApi,
+    hlWs,
+    network,
+    allow: parseAllowlist(e.ALLOWED_ADDRESSES),
     deriveApi: e.DERIVE_API_URL || 'https://api.derive.xyz/v3',
     encKey,
     encKeyVersion: Number(e.AGENT_KEY_VERSION) || 1,

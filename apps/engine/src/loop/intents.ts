@@ -53,7 +53,7 @@ export async function verifyIntent(row: IntentRow, nowMs: number, maxAgeSec: num
 /** Everything that can be decided without talking to Hyperliquid. */
 export function checkOpen(i: LanxIntent, user: string, m: Market, t: Tick, sigma: number, d: Pick<IntentDeps, 'book' | 'reserved' | 'pauseOpens'>, cfg: PosCtx['cfg'], now: number, keyEnds: number | null): Quote {
   if (d.pauseOpens()) throw new Refusal('New positions are paused for now. Open positions are still managed.');
-  if (m.volume24h < 2_000_000 || m.maxLeverage < 5 || m.marginMode === 'strictIsolated') throw new Refusal('This market is not available.');
+  if (m.volume24h < cfg.minVolume24h || m.maxLeverage < 5 || m.marginMode === 'strictIsolated') throw new Refusal('This market is not available.');
   if (now - t.at > STALE_MS) throw new Refusal('No fresh price for this market. Try again in a moment.');
   const expiry = i.expiry * 1000;
   const latest = Math.min(now + cfg.agentValidDays * DAY, keyEnds ?? Infinity) - cfg.agentCloseDays * DAY;

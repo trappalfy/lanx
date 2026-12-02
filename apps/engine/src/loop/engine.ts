@@ -66,7 +66,7 @@ export class Engine {
       }
     }
     this.d.feed.watch(this.coins());
-    log('info', 'engine started', { mode: this.d.env.mode, positions: this.book.size, paused: this.paused });
+    log('info', 'engine started', { mode: this.d.env.mode, network: this.d.env.network, positions: this.book.size, paused: this.paused });
     this.every(this.d.env.tickMs, () => this.tick());
     this.every(INTENT_POLL_MS, () => this.pollIntents());
     this.every(BEAT_MS, () => this.beat());

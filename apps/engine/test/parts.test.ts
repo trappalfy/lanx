@@ -9,6 +9,7 @@ import { readFills, sumFills, type HlFill } from '../src/hl/live';
 import { Vault } from '../src/keys/vault';
 import { sealBatch, settledRun, type LedgerAction } from '../src/ledger/batcher';
 import { errText } from '../src/log';
+import { makeMayOpen } from '../src/loop/access';
 import { checkOpen, verifyIntent } from '../src/loop/intents';
 import { KeyedLock } from '../src/loop/lock';
 import { BTC, DAY, T0, at, position } from './helpers';
@@ -46,6 +47,18 @@ describe('env', () => {
     expect(() => loadEnv({ ...base, ENGINE_MODE: 'live', AGENT_KEY_ENC_KEY: KEY.toString('base64') })).toThrow(/BUILDER/);
     expect(() => loadEnv({ ...base, ENGINE_MODE: 'test' })).toThrow();
   });
+  it('the network follows the API address', () => {
+    expect(loadEnv(base).network).toBe('Mainnet');
+    expect(loadEnv({ ...base, HL_API_URL: 'https://api.hyperliquid-testnet.xyz', HL_WS_URL: 'wss://api.hyperliquid-testnet.xyz/ws' }).network).toBe('Testnet');
+  });
+  it('prices of one network and orders of the other is refused', () => {
+    expect(() => loadEnv({ ...base, HL_API_URL: 'https://api.hyperliquid-testnet.xyz' })).toThrow(/different networks/);
+    expect(() => loadEnv({ ...base, HL_WS_URL: 'wss://api.hyperliquid-testnet.xyz/ws' })).toThrow(/different networks/);
+  });
+  it('reads the closed test list', () => {
+    expect(loadEnv(base).allow).toBeNull();
+    expect(() => loadEnv({ ...base, ALLOWED_ADDRESSES: '0x1' })).toThrow('ALLOWED_ADDRESSES');
+  });
   it('rejects malformed secrets without printing them', () => {
     const bad = '0x' + 'ab'.repeat(31);
     expect(() => loadEnv({ ...base, LEDGER_SIGNER_KEY: bad })).toThrow(/malformed/);
@@ -55,6 +68,22 @@ describe('env', () => {
       expect(String(e)).not.toContain('abab');
     }
   });
+});
+
+describe('who may open', () => {
+  const user = '0x00000000000000000000000000000000000000aa';
+  const d = { live: true, allow: null as ReadonlySet<string> | null, keyWorks: () => true, feeApproved: async () => true };
+  it('anyone with a key and the fee approved', async () => expect(await makeMayOpen(d)(user)).toBeNull());
+  it('needs the key, then the fee', async () => {
+    expect(await makeMayOpen({ ...d, keyWorks: () => false })(user)).toBe('Enable trading first.');
+    expect(await makeMayOpen({ ...d, feeApproved: async () => false })(user)).toBe('Approve the Lanx fee first.');
+  });
+  it('a closed test refuses a wallet off the list before anything else', async () => {
+    const allow = new Set(['0x00000000000000000000000000000000000000bb']);
+    expect(await makeMayOpen({ ...d, allow })(user)).toMatch(/closed test/);
+    expect(await makeMayOpen({ ...d, allow })('0x00000000000000000000000000000000000000BB')).toBeNull();
+  });
+  it('paper asks for nothing', async () => expect(await makeMayOpen({ ...d, live: false, allow: new Set(), keyWorks: () => false })(user)).toBeNull());
 });
 
 describe('logs', () => {
@@ -150,6 +179,11 @@ describe('intents', () => {
     expect(() => check(i, deps({ book: new Map([['x', position({ userAddress: user })]]) }))).toThrow(/already hold/);
     expect(() => check(i, deps({ reserved: new Map([['r', 24_950]]) }))).toThrow(/open budget limit/);
     expect(() => check({ ...i, strike: '100000.5' })).toThrow(/price grid/);
+  });
+  it('a quiet market is offered only when the settings say so', () => {
+    const quiet = (cfg: typeof DEFAULT_CONFIG) => checkOpen(i, user, { ...BTC, volume24h: 1_000_000 }, at(100_000), sigma, deps(), cfg, T0, null);
+    expect(() => quiet(DEFAULT_CONFIG)).toThrow(/not available/);
+    expect(quiet({ ...DEFAULT_CONFIG, minVolume24h: 500_000 }).error).toBeNull();
   });
   it('never opens past the end of the trading key', () => {
     expect(() => check(i, deps(), T0 + 9 * DAY)).toThrow(/another expiry/);

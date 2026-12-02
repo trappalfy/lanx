@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { DEFAULT_CONFIG } from '@lanx/core';
+import { DEFAULT_CONFIG, USDC_TOKEN } from '@lanx/core';
+import { signL1Action } from '@nktkas/hyperliquid/signing';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { newCloid, newStopCloid, type Executor } from '../src/hl/executor';
@@ -15,6 +16,7 @@ interface Action { type: string; orders?: { a: number; b: boolean; p: string; s:
 let server: Server;
 let url = '';
 let sent: Action[] = [];
+let bodies: { action: Action; nonce: number; signature: unknown; expiresAfter?: number }[] = [];
 let info: Record<string, unknown> = {};
 const DOWN = Symbol('this info request fails');
 let onOrder: (a: Action) => { status: number; body: unknown } = () => ({ status: 200, body: {} });
@@ -35,6 +37,7 @@ beforeAll(async () => {
       else {
         const a = b.action as Action;
         sent.push(a);
+        bodies.push(b as (typeof bodies)[number]);
         out = a.type === 'order' ? onOrder(a) : ok({ type: 'default' });
         if (a.type === 'cancelByCloid') out = ok({ type: 'cancel', data: { statuses: ['success'] } });
       }
@@ -48,11 +51,13 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 let exec: Executor;
+const make = (network: 'Mainnet' | 'Testnet') => liveExecutor({ apiUrl: url, network, cfg: DEFAULT_CONFIG, builder: BUILDER, builderFeeF: 50, signer: async () => agent });
 beforeEach(() => {
   sent = [];
+  bodies = [];
   info = { maxBuilderFee: 50, userFillsByTime: [], userFunding: [], clearinghouseState: perp([]), userAbstraction: 'default', orderStatus: { status: 'unknownOid' }, frontendOpenOrders: [] };
   onOrder = () => filled('0.01', '100010');
-  exec = liveExecutor({ apiUrl: url, cfg: DEFAULT_CONFIG, builder: BUILDER, builderFeeF: 50, signer: async () => agent });
+  exec = make('Mainnet');
 });
 
 const p = () => position({ paper: false, createdAt: new Date(T0) });
@@ -201,6 +206,19 @@ describe('live account', () => {
     await exec.prepare(x, { ...BTC, dex: 'xyz', coin: 'xyz:NVDA', asset: 110_001 }, 400);
     expect(sent.map((a) => a.type)).toEqual(['agentSendAsset', 'updateLeverage']);
     expect(sent[0]).toMatchObject({ destination: x.userAddress, sourceDex: '', destinationDex: 'xyz', amount: '100' });
+  });
+
+  it('signs for the network it talks to', async () => {
+    const x = { ...p(), dex: 'xyz', coin: 'xyz:NVDA' };
+    info.clearinghouseState = perp([], '300');
+    for (const network of ['Mainnet', 'Testnet'] as const) {
+      sent = [];
+      await make(network).prepare(x, { ...BTC, dex: 'xyz', coin: 'xyz:NVDA', asset: 110_001 }, 400);
+      expect(sent[0]).toMatchObject({ type: 'agentSendAsset', token: USDC_TOKEN[network] });
+      const { action, nonce, signature } = bodies.at(-1) as (typeof bodies)[number];
+      expect(action.type).toBe('updateLeverage');
+      expect(signature).toEqual(await signL1Action({ wallet: agent, action, nonce, isTestnet: network === 'Testnet' }));
+    }
   });
 
   it('adds margin only for what is missing', async () => {

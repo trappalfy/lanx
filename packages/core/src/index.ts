@@ -11,3 +11,4 @@ export * from './rebalance';
 export * from './intent';
 export * from './jcs';
 export * from './surface';
+export * from './access';

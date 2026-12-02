@@ -1,5 +1,5 @@
 import { ExchangeClient, HttpTransport, TransportError } from '@nktkas/hyperliquid';
-import { ERR, iocPx, roundPx, wire, type CoreConfig } from '@lanx/core';
+import { ERR, iocPx, roundPx, USDC_TOKEN, wire, type CoreConfig, type HlNetwork } from '@lanx/core';
 import type { PositionRow } from '@lanx/db';
 import { hlInfo, loadAccount, loadBuilderApproval, loadHlPositions, type HlPosition, type Market } from '@lanx/feeds';
 import type { LocalAccount } from 'viem/accounts';
@@ -21,6 +21,7 @@ export interface HlFill {
 
 interface Deps {
   apiUrl: string;
+  network: HlNetwork;
   cfg: CoreConfig;
   builder: `0x${string}`;
   builderFeeF: number;
@@ -32,7 +33,6 @@ const STATE_MS = 4000;
 /** A changed size shows up in the account state within seconds; this catches trades by hand that net to zero. */
 const FILLS_MS = 10 * 60_000;
 const APPROVAL_MS = 60_000;
-const USDC = 'USDC:0x6d1e7cde53ba9467b783cb7c530ce054';
 const STOP_SLIPPAGE = 0.1;
 /** Hyperliquid drops an order that reaches it later than this. */
 const ORDER_LIFE_MS = 10_000;
@@ -72,7 +72,8 @@ export function readFills(p: Pick<PositionRow, 'id' | 'resyncAt'>, fills: HlFill
 /** Real orders, signed by the trading key of each account. */
 export function liveExecutor(d: Deps): Executor {
   const opts = { baseUrl: d.apiUrl };
-  const transport = new HttpTransport({ apiUrl: d.apiUrl, timeout: 8000 });
+  const transport = new HttpTransport({ apiUrl: d.apiUrl, isTestnet: d.network === 'Testnet', timeout: 8000 });
+  const usdc = USDC_TOKEN[d.network];
   const state = new Map<string, { at: number; v: Promise<HlPosition[]> }>();
   const fillCache = new Map<string, { at: number; list: HlFill[] }>();
   const fundCache = new Map<string, { at: number; v: number }>();
@@ -217,7 +218,7 @@ export function liveExecutor(d: Deps): Executor {
       const c = await client(p.userAddress);
       if (gap > 0) {
         // Between the account's own balances: a standard account keeps USDC per dex.
-        await c.agentSendAsset({ destination: p.userAddress as `0x${string}`, sourceDex: '', destinationDex: p.dex, token: USDC, amount: wire(Math.ceil(gap * 100) / 100) });
+        await c.agentSendAsset({ destination: p.userAddress as `0x${string}`, sourceDex: '', destinationDex: p.dex, token: usdc, amount: wire(Math.ceil(gap * 100) / 100) });
       }
       await c.updateLeverage({ asset: market.asset, isCross: false, leverage: p.leverage });
     },
@@ -281,7 +282,7 @@ export function liveExecutor(d: Deps): Executor {
       if (free < missing && a.movableUsdc > 0) {
         const move = Math.floor(Math.min(missing - free, a.movableUsdc) * 100) / 100;
         if (move >= 1) {
-          await c.agentSendAsset({ destination: p.userAddress as `0x${string}`, sourceDex: '', destinationDex: p.dex, token: USDC, amount: wire(move) });
+          await c.agentSendAsset({ destination: p.userAddress as `0x${string}`, sourceDex: '', destinationDex: p.dex, token: usdc, amount: wire(move) });
           free += move;
         }
       }

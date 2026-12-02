@@ -12,6 +12,7 @@ import { becomeLeader } from './leader';
 import { makeAnchor } from './ledger/anchor';
 import { makeBatch } from './ledger/batcher';
 import { errText, log } from './log';
+import { makeMayOpen } from './loop/access';
 import { Engine } from './loop/engine';
 import { dbStore } from './loop/store';
 import { VolService } from './vol/service';
@@ -51,19 +52,19 @@ const live = env.mode === 'live';
 
 const exec =
   live && agents && env.builder
-    ? liveExecutor({ apiUrl: env.hlApi, cfg: env.cfg, builder: env.builder, builderFeeF: env.builderFeeF, signer: (u) => agents.signer(u) })
+    ? liveExecutor({ apiUrl: env.hlApi, network: env.network, cfg: env.cfg, builder: env.builder, builderFeeF: env.builderFeeF, signer: (u) => agents.signer(u) })
     : paperExecutor(env.cfg.lanxFee);
 
 engine = new Engine({
   env, db, feed, vol, exec, alert,
   store: dbStore(db),
   keyValidUntil: (u) => (live && agents ? agents.validUntil(u) : null),
-  mayOpen: async (u) => {
-    if (!live || !agents || !env.builder) return null;
-    if (agents.usable(u, Date.now()) === null) return 'Enable trading first.';
-    const max = await loadBuilderApproval(u, env.builder, { baseUrl: env.hlApi });
-    return max >= env.builderFeeF / 1e5 - 1e-12 ? null : 'Approve the Lanx fee first.';
-  },
+  mayOpen: makeMayOpen({
+    live,
+    allow: env.allow,
+    keyWorks: (u) => agents !== null && agents.usable(u, Date.now()) !== null,
+    feeApproved: async (u) => env.builder !== null && (await loadBuilderApproval(u, env.builder, { baseUrl: env.hlApi })) >= env.builderFeeF / 1e5 - 1e-12,
+  }),
 });
 
 if (agents) {

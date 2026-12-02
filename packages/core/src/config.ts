@@ -12,6 +12,8 @@ export interface CoreConfig {
   maxBudgetUsd: number;
   maxTotalOpenBudgetUsd: number;
   minOrderUsd: number;
+  /** Markets that trade less than this in a day are not offered. */
+  minVolume24h: number;
   /** Cap on notional / budget. On XYZ the two higher caps apply only to what Hyperliquid itself files there. */
   sizeCap: { major: number; crypto: number; xyz: number; xyzIndices: number; xyzCommodities: number };
   majors: string[];
@@ -46,6 +48,7 @@ export const DEFAULT_CONFIG: CoreConfig = {
   maxBudgetUsd: 1000,
   maxTotalOpenBudgetUsd: 25_000,
   minOrderUsd: 10,
+  minVolume24h: 2_000_000,
   sizeCap: { major: 60, crypto: 40, xyz: 15, xyzIndices: 60, xyzCommodities: 30 },
   majors: ['BTC', 'ETH'],
   strikeLo: 0.9,
@@ -96,6 +99,7 @@ export function configFromEnv(env: Env): CoreConfig {
     minBudgetUsd: num(env, 'MIN_BUDGET_USD', d.minBudgetUsd),
     maxBudgetUsd: num(env, 'MAX_BUDGET_USD', d.maxBudgetUsd),
     maxTotalOpenBudgetUsd: num(env, 'MAX_TOTAL_OPEN_BUDGET_USD', d.maxTotalOpenBudgetUsd),
+    minVolume24h: num(env, 'MIN_VOLUME_24H', d.minVolume24h),
     sizeCap: {
       major: num(env, 'SIZE_CAP_MAJOR', d.sizeCap.major),
       crypto: num(env, 'SIZE_CAP_CRYPTO', d.sizeCap.crypto),
