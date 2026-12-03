@@ -238,7 +238,7 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
       <p className={styles.gap} data-tour="loss">
         ¹ {GAP}
       </p>
-      <div className={styles.foot}>
+      <div className={styles.foot} data-tour-cover>
         {problem && budget > 0 && (
           <p className={styles.problem} role="status">
             {problem}

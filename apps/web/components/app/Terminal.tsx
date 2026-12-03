@@ -71,7 +71,7 @@ export function Terminal() {
         </div>
 
         <div className={`glass ${styles.ticket}`} data-open={sheet}>
-          <button type="button" className={styles.grip} onClick={() => set({ sheet: false })} aria-label="Close ticket">
+          <button type="button" className={styles.grip} data-tour-cover onClick={() => set({ sheet: false })} aria-label="Close ticket">
             <i />
           </button>
           <Ticket model={model} onHover={(p) => setProbe(p?.price ?? null)} />

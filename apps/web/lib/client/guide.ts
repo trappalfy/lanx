@@ -136,6 +136,22 @@ export function holesFor(rects: Rect[], pad: number, join = 40): Rect[] {
   return out.sort((a, b) => b.w * b.h - a.w * a.h);
 }
 
+/**
+ * How far to scroll (positive is down) so a span of elements sits inside the part of a scroll box that can be
+ * seen: below its top, above anything pinned to its bottom. A span taller than that shows its top.
+ */
+export function revealBy(span: { top: number; bottom: number }, view: { top: number; bottom: number }, margin = 16): number {
+  const lo = view.top + margin;
+  const hi = view.bottom - margin;
+  if (span.bottom - span.top <= hi - lo) {
+    if (span.top < lo) return span.top - lo;
+    if (span.bottom > hi) return span.bottom - hi;
+    return 0;
+  }
+  if (span.top >= lo && span.top <= (view.top + view.bottom) / 2) return 0;
+  return span.top - lo;
+}
+
 const KEY = 'lanx.guide';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GUIDE_STEPS, clipHoles, holesFor, markSeen, placeCard, seen, useGuide, type Rect } from '@/lib/client/guide';
+import { GUIDE_STEPS, clipHoles, holesFor, markSeen, placeCard, revealBy, seen, useGuide, type Rect } from '@/lib/client/guide';
 import { useTicket } from '@/lib/client/ticket';
 import styles from './guide.module.css';
 
@@ -15,36 +15,71 @@ function roundRect({ x, y, w, h }: Rect): string {
   return `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
 }
 
+const shown = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+};
 /** The elements a step lights, as they sit on screen now. Hidden ones (the other layout, a closed sheet) drop out. */
-function targets(id: string): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)].filter((el) => {
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
-  });
-}
+const targets = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)].filter(shown);
+/** What sits over scrolled content: the ticket's sticky open button, the phone sheet's grip. */
+const covers = () => [...document.querySelectorAll<HTMLElement>('[data-tour-cover]')].filter(shown);
 const rectOf = (el: HTMLElement): Rect => {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 };
 
-const scrollers = new WeakMap<HTMLElement, HTMLElement | null>();
-/** The nearest ancestor that clips its content, such as the ticket column or the phone sheet. */
-function scroller(el: HTMLElement): HTMLElement | null {
-  if (scrollers.has(el)) return scrollers.get(el) ?? null;
-  let p = el.parentElement;
-  while (p && p !== document.body && !/auto|scroll|hidden/.test(getComputedStyle(p).overflowY)) p = p.parentElement;
-  const found = p && p !== document.body ? p : null;
-  scrollers.set(el, found);
-  return found;
+type Box = HTMLElement | Window | null;
+const boxes = new WeakMap<HTMLElement, Box>();
+/**
+ * What scrolls an element: the nearest ancestor that clips its content (the ticket column, the phone sheet),
+ * the window, or nothing when something fixed holds it in place (the phone's open button and tab bar).
+ */
+function boxOf(el: HTMLElement): Box {
+  if (boxes.has(el)) return boxes.get(el) ?? null;
+  let box: Box = window;
+  for (let p: HTMLElement | null = el; p && p !== document.body; p = p.parentElement) {
+    const cs = getComputedStyle(p);
+    if (p !== el && /auto|scroll|hidden/.test(cs.overflowY)) {
+      box = p;
+      break;
+    }
+    if (cs.position === 'fixed') {
+      box = null;
+      break;
+    }
+  }
+  boxes.set(el, box);
+  return box;
 }
-/** The part of an element that can be seen: a row scrolled out of the ticket is not lit over what covers it. */
+const boxRect = (box: Box) => {
+  const r = box instanceof HTMLElement ? box.getBoundingClientRect() : null;
+  return { top: Math.max(0, r?.top ?? 0), bottom: Math.min(innerHeight, r?.bottom ?? innerHeight), left: r?.left ?? 0, right: r?.right ?? innerWidth };
+};
+
+/** The part of a scroll box that can be seen: below a cover pinned to its top, above one pinned to its bottom. */
+function viewOf(el: HTMLElement, box: Box, x?: { left: number; right: number }): { top: number; bottom: number } {
+  let { top, bottom } = boxRect(box);
+  const mid = (top + bottom) / 2;
+  for (const c of covers()) {
+    if (c.contains(el) || boxOf(c) !== box) continue;
+    const r = c.getBoundingClientRect();
+    if (x && (r.right <= x.left || r.left >= x.right)) continue;
+    if (r.top + r.height / 2 > mid) bottom = Math.min(bottom, r.top);
+    else top = Math.max(top, r.bottom);
+  }
+  return { top, bottom };
+}
+
+/** The part of an element that can be seen: nothing scrolled out of the ticket, nothing under its open button. */
 function seenRect(el: HTMLElement): Rect {
   const r = rectOf(el);
-  const s = scroller(el)?.getBoundingClientRect();
-  if (!s) return r;
-  const x = Math.max(r.x, s.left);
-  const y = Math.max(r.y, s.top);
-  return { x, y, w: Math.max(0, Math.min(r.x + r.w, s.right) - x), h: Math.max(0, Math.min(r.y + r.h, s.bottom) - y) };
+  const box = boxOf(el);
+  if (!(box instanceof HTMLElement)) return r;
+  const b = boxRect(box);
+  const v = viewOf(el, box, { left: r.x, right: r.x + r.w });
+  const x = Math.max(r.x, b.left);
+  const y = Math.max(r.y, v.top);
+  return { x, y, w: Math.max(0, Math.min(r.x + r.w, b.right) - x), h: Math.max(0, Math.min(r.y + r.h, v.bottom) - y) };
 }
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -110,22 +145,18 @@ export function Guide({ ready }: { ready: boolean }) {
     if (phone) useTicket.getState().set(step.mobile);
     const t = setTimeout(
       () => {
-        const els = targets(step.id);
+        // Scroll what can be scrolled so the step's elements sit in sight: out from under the open button and,
+        // on a phone, above the card at the bottom.
+        const els = targets(step.id).filter((el) => boxOf(el) !== null);
         if (!els.length) return;
-        const rs = els.map(rectOf);
-        const top = Math.min(...rs.map((q) => q.y));
-        const bottom = Math.max(...rs.map((q) => q.y + q.h));
-        const main = els[rs.findIndex((q) => q.y === top)] as HTMLElement;
-        const behavior = smooth ? 'smooth' : 'auto';
-        if (!phone) {
-          if (top < 12 || bottom > innerHeight - 12) main.scrollIntoView({ block: 'nearest', behavior });
-          return;
-        }
-        // Phones: the card takes the bottom of the screen, so the topmost element goes to the top unless all is fine where it is.
-        const room = innerHeight - (card.current?.offsetHeight ?? 300) - 40;
-        const fits = top >= 12 && bottom <= room;
-        const tallButVisible = bottom - top > room && top >= 12 && top < innerHeight / 2;
-        if (!fits && !tallButVisible && getComputedStyle(main).position !== 'fixed') main.scrollIntoView({ block: 'start', behavior });
+        const main = els.reduce((a, b) => (rectOf(b).y < rectOf(a).y ? b : a));
+        const box = boxOf(main) as HTMLElement | Window;
+        const group = els.filter((el) => boxOf(el) === box).map(rectOf);
+        const span = { top: Math.min(...group.map((q) => q.y)), bottom: Math.max(...group.map((q) => q.y + q.h)) };
+        const view = viewOf(main, box);
+        if (phone) view.bottom = Math.min(view.bottom, innerHeight - (card.current?.offsetHeight ?? 300) - 28);
+        const by = revealBy(span, view);
+        if (Math.abs(by) >= 1) box.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });
       },
       phone ? 380 : 0,
     );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDE_STEPS, clipHoles, holesFor, markSeen, placeCard, seen, type Rect } from '@/lib/client/guide';
+import { GUIDE_STEPS, clipHoles, holesFor, markSeen, placeCard, revealBy, seen, type Rect } from '@/lib/client/guide';
 
 const VP = { w: 1440, h: 900 };
 const CARD = { w: 340, h: 220 };
@@ -130,6 +130,28 @@ describe('holesFor', () => {
 
   it('skips empty rectangles', () => {
     expect(holesFor([{ x: 0, y: 0, w: 0, h: 0 }], 6)).toEqual([]);
+  });
+});
+
+describe('revealBy', () => {
+  it('does not scroll when the elements are already in sight', () => {
+    expect(revealBy({ top: 200, bottom: 400 }, { top: 74, bottom: 760 })).toBe(0);
+  });
+
+  it('scrolls down to bring rows out from under the sticky open button', () => {
+    expect(revealBy({ top: 450, bottom: 700 }, { top: 74, bottom: 650 })).toBe(700 - (650 - 16));
+  });
+
+  it('scrolls up to a row above the view', () => {
+    expect(revealBy({ top: 40, bottom: 100 }, { top: 80, bottom: 650 })).toBe(40 - 96);
+  });
+
+  it('leaves a tall element alone when its top is in the upper half of the view', () => {
+    expect(revealBy({ top: 100, bottom: 1000 }, { top: 74, bottom: 500 })).toBe(0);
+  });
+
+  it('brings the top of a tall element into the view', () => {
+    expect(revealBy({ top: -200, bottom: 600 }, { top: 0, bottom: 500 })).toBe(-216);
   });
 });
 
