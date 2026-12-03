@@ -56,6 +56,17 @@
 .ticker {
   font-family: var(--mono);
 }
+.noToken {
+  align-self: center;
+  padding: 3px 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(151, 252, 228, 0.14);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-soft);
+  white-space: nowrap;
+  cursor: default;
+}
 .actions {
   display: flex;
   align-items: center;
@@ -161,6 +172,11 @@
   }
   .sheet a:last-child {
     border-bottom: 0;
+  }
+  .sheet .noToken {
+    align-self: flex-start;
+    margin: 14px 0 10px;
+    font-size: 13.5px;
   }
 }
 @media (max-width: 400px) {

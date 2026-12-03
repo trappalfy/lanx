@@ -1,5 +1,6 @@
 /** Site copy, as approved in the brief (section 10). */
-export const faq = (fee: string | null): { q: string; a: string }[] => [
+/** `ticker` is the token's ticker without the dollar sign, or null while there is no token. */
+export const faq = (fee: string | null, ticker: string | null): { q: string; a: string }[] => [
   { q: 'What is Lanx?', a: 'You buy an up, down or both-ways option on a Hyperliquid market. Under the hood each option is a perp position that our engine sizes and adjusts like an option.' },
   { q: 'What can I lose?', a: 'Your budget. The engine closes the position when losses reach 97% of it. In a very fast gap the loss can end up slightly larger.' },
   { q: 'Where is my money?', a: 'In your own Hyperliquid account. Lanx never holds funds.' },
@@ -10,6 +11,12 @@ export const faq = (fee: string | null): { q: string; a: string }[] => [
   { q: 'What happens at expiry?', a: 'The engine closes the position and the result stays in your account.' },
   { q: 'Why do I approve a trading key?', a: 'So the engine can keep your position in line every few seconds without asking you to sign each adjustment. You can revoke it on Hyperliquid at any time.' },
   { q: 'Can I trade the same market myself?', a: 'Not on the same account while a Lanx position is open there. Hyperliquid nets positions per market, so use another wallet for your own trades.' },
+  {
+    q: 'Is there a Lanx token?',
+    a: ticker
+      ? `$${ticker} is the Lanx token. Its contract is linked in the header of this site. Any other token that uses the Lanx name is not ours.`
+      : 'Not yet. Any token that uses the Lanx name today is not ours. A Lanx token is real only once it is announced on our X account and shows up in the header of this site.',
+  },
 ];
 
 export const products = {
