@@ -15,26 +15,8 @@
 .card[data-kind='both'] {
   background: linear-gradient(180deg, rgba(30, 110, 99, 0.62), rgba(15, 57, 51, 0.62));
 }
-.line {
+.rays {
   width: 100%;
-  height: auto;
-  color: var(--mint);
-  overflow: visible;
-  filter: drop-shadow(0 0 12px rgba(80, 210, 193, 0.55));
-}
-.line path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 1.5s var(--ease);
-}
-.grid[data-in='true'] .line path {
-  stroke-dashoffset: 0;
-}
-.grid[data-in='true'] .card[data-kind='down'] .line path {
-  transition-delay: 0.25s;
-}
-.grid[data-in='true'] .card[data-kind='both'] .line path {
-  transition-delay: 0.5s;
 }
 .card h3 {
   margin-top: 44px;
@@ -63,8 +45,5 @@
   }
   .card h3 {
     margin-top: 26px;
-  }
-  .line {
-    max-height: 130px;
   }
 }

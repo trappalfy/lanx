@@ -21,6 +21,8 @@ export interface PayoffRaysProps {
   variant?: RaysVariant;
   /** Number of bars, odd. */
   bars?: number;
+  /** Plot height in px, mini only. */
+  height?: number;
   interactive?: boolean;
   autoCycle?: boolean;
   onKindChange?: (kind: Kind) => void;
@@ -58,7 +60,7 @@ function useSampled(next: RaysInput): RaysInput {
 
 /** Result at expiry as bars of light: one bar for each price, the current one in the middle. */
 export function PayoffRays(props: PayoffRaysProps) {
-  const { kind, coin, spot, strike, size, budget, sigmaSqrtT, variant = 'ticket', bars, interactive = variant !== 'mini', autoCycle = false, status, className } = props;
+  const { kind, coin, spot, strike, size, budget, sigmaSqrtT, variant = 'ticket', bars, height, interactive = variant !== 'mini', autoCycle = false, status, className } = props;
   const root = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -71,7 +73,7 @@ export function PayoffRays(props: PayoffRaysProps) {
   const reduced = props.reducedMotion ?? system;
   const mobile = useMedia('(max-width: 640px)');
 
-  const given = useMemo<RaysInput>(() => ({ kind, coin, spot, strike, size, budget, sigmaSqrtT, variant, bars }), [kind, coin, spot, strike, size, budget, sigmaSqrtT, variant, bars]);
+  const given = useMemo<RaysInput>(() => ({ kind, coin, spot, strike, size, budget, sigmaSqrtT, variant, bars, height }), [kind, coin, spot, strike, size, budget, sigmaSqrtT, variant, bars, height]);
   const input = useSampled(given);
   const state = status ?? (drawable(input) ? 'ready' : 'unavailable');
   const n = barCount(input, width);
@@ -221,7 +223,7 @@ export function PayoffRays(props: PayoffRaysProps) {
 
   return (
     <div ref={root} className={className ? `${styles.root} ${className}` : styles.root} data-variant={variant} data-reduced={reduced} data-state={state}>
-      <div ref={plot} className={styles.plot} role="img" aria-label={layout?.label ?? (state === 'unavailable' ? 'Price unavailable' : 'Loading the result at expiry')} {...handlers}>
+      <div ref={plot} className={styles.plot} style={variant === 'mini' && height ? { height } : undefined} role="img" aria-label={layout?.label ?? (state === 'unavailable' ? 'Price unavailable' : 'Loading the result at expiry')} {...handlers}>
         {state === 'loading' && <Placeholder n={n} mini={variant === 'mini'} />}
         {state === 'unavailable' && (
           <>

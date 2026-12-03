@@ -15,6 +15,8 @@ export interface RaysInput {
   sigmaSqrtT: number;
   variant: RaysVariant;
   bars?: number;
+  /** Plot height in px for the mini variant, where a card needs it taller than 72. */
+  height?: number;
 }
 
 export interface Rect {
@@ -184,9 +186,9 @@ export function raysScene(i: RaysInput, n: number, prevStep?: number): RaysScene
   };
 }
 
-export function raysBox(variant: RaysVariant, n: number, width: number): RaysBox {
+export function raysBox(variant: RaysVariant, n: number, width: number, tall?: number): RaysBox {
   const mini = variant === 'mini';
-  const height = mini ? 72 : width < 420 ? 210 : 236;
+  const height = mini ? (tall ?? 72) : width < 420 ? 210 : 236;
   const side = mini ? 2 : 4;
   const stepPx = (width - 2 * side) / (n - 1);
   return { variant, width, height, left: side, right: side, plotTop: mini ? 6 : 30, plotBottom: height - (mini ? 6 : 28), stepPx, barW: stepPx * 0.52 };
@@ -225,7 +227,7 @@ const overlap = (a: Rect, b: Rect, slack = 0) => Math.min(a.x + a.w, b.x + b.w) 
 const textBox = (x: number, y: number, w: number, size: number): Rect => ({ x, y: y - 0.8 * size, w, h: size });
 
 export function raysLayout(i: RaysInput, s: RaysScene, width: number, hover: number | null = null): RaysLayout {
-  const box = raysBox(i.variant, s.n, width);
+  const box = raysBox(i.variant, s.n, width, i.height);
   const shape = raysBars(box, s.values, s.yMax, s.yMin);
   const { height, left, plotTop, plotBottom, stepPx, barW } = box;
   const { y0, bars, frame } = shape;
