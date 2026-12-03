@@ -181,6 +181,10 @@ canvas {
   opacity: 0.55;
   cursor: not-allowed;
 }
+/* The guide scrolls these into view; keep them clear of the phone sheet's grip. */
+[data-tour] {
+  scroll-margin-top: 28px;
+}
 .sr-only {
   position: absolute;
   width: 1px;

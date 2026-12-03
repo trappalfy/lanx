@@ -73,25 +73,25 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
   let button;
   if (!site.appLive)
     button = (
-      <button type="button" className={`btn btn-primary ${styles.open}`} disabled>
+      <button type="button" className={`btn btn-primary ${styles.open}`} data-tour="open" disabled>
         Launching soon
       </button>
     );
   else if (!isConnected)
     button = (
-      <button type="button" className={`btn btn-primary ${styles.open}`} onClick={connect}>
+      <button type="button" className={`btn btn-primary ${styles.open}`} data-tour="open" onClick={connect}>
         Connect wallet
       </button>
     );
   else if (onboarding.next)
     button = (
-      <button type="button" className={`btn btn-primary ${styles.open}`} disabled={onboarding.busy} onClick={onboarding.run}>
+      <button type="button" className={`btn btn-primary ${styles.open}`} data-tour="open" disabled={onboarding.busy} onClick={onboarding.run}>
         {onboarding.next.label}
       </button>
     );
   else
     button = (
-      <button type="button" className={`btn btn-primary ${styles.open}`} disabled={!quote || problem !== null || intent.isPending} onClick={submit}>
+      <button type="button" className={`btn btn-primary ${styles.open}`} data-tour="open" disabled={!quote || problem !== null || intent.isPending} onClick={submit}>
         {intent.isPending ? 'Waiting for signature' : `Open ${LABEL[kind]}`}
       </button>
     );
@@ -103,7 +103,7 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
         <p className="mono">{fmtPx(S)}</p>
       </header>
 
-      <div className={styles.seg} role="group" aria-label="Product">
+      <div className={styles.seg} role="group" aria-label="Product" data-tour="direction">
         {KINDS.map((k) => (
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => set({ kind: k })}>
             <KindIcon kind={k} />
@@ -112,7 +112,7 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
         ))}
       </div>
 
-      <div className={styles.field}>
+      <div className={styles.field} data-tour="budget">
         <label htmlFor="t-budget">Budget</label>
         <div className={styles.budget}>
           <span aria-hidden="true">$</span>
@@ -138,7 +138,7 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
         </div>
       </div>
 
-      <div className={styles.field}>
+      <div className={styles.field} data-tour="strike">
         <div className={styles.row}>
           <label htmlFor="t-strike">Strike</label>
           <p className="mono">
@@ -166,7 +166,7 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
         </div>
       </div>
 
-      <div className={styles.field}>
+      <div className={styles.field} data-tour="strike">
         <p className={styles.lab} id="t-exp">
           Expires
         </p>
@@ -179,7 +179,7 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
         </div>
       </div>
 
-      <div className={styles.chart}>
+      <div className={styles.chart} data-tour="payoff">
         {model.volError && !quote ? (
           <p className={styles.note}>No volatility data for this market right now.</p>
         ) : (
@@ -204,11 +204,11 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
             {fmtSize(quote?.q)} {market?.symbol ?? ''}
           </dd>
         </div>
-        <div>
+        <div data-tour="payoff">
           <dt>Breakeven</dt>
           <dd>{quote ? quote.breakevens.map((b) => fmtPx(b)).join(' / ') : '–'}</dd>
         </div>
-        <div>
+        <div data-tour="loss">
           <dt>
             Max loss<sup title={GAP}>¹</sup>
           </dt>
@@ -235,7 +235,9 @@ export function Ticket({ model, onHover }: { model: TicketModel; onHover?: (p: {
         </div>
       </dl>
 
-      <p className={styles.gap}>¹ {GAP}</p>
+      <p className={styles.gap} data-tour="loss">
+        ¹ {GAP}
+      </p>
       <div className={styles.foot}>
         {problem && budget > 0 && (
           <p className={styles.problem} role="status">

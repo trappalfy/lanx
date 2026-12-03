@@ -30,7 +30,7 @@ export function MarketList({ className }: { className?: string }) {
   const rows = useMemo(() => (markets.data ?? []).filter((m) => m.cls === tab), [markets.data, tab]);
 
   return (
-    <section className={`${styles.box} ${className ?? ''}`} aria-label="Markets">
+    <section className={`${styles.box} ${className ?? ''}`} aria-label="Markets" data-tour="markets">
       <div className={styles.tabs} role="tablist" aria-label="Market type">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} aria-controls="market-rows" onClick={() => setTab(t.id)} title={t.id === 'commodities' ? 'Commodities' : undefined}>

@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAccount } from 'wagmi';
 import { Wordmark } from '@/components/site/Header';
 import { useEngineStatus } from '@/components/site/EngineStatus';
 import { fmtUsd } from '@/lib/format';
 import { site } from '@/lib/site';
+import { useGuide } from '@/lib/client/guide';
 import { useHlAccount } from '@/lib/client/trade';
 import { ERR } from '@lanx/core';
 import { MarketSearch } from './MarketSearch';
@@ -23,6 +24,11 @@ const NAV = [
 
 export function AppHeader() {
   const path = usePathname();
+  const router = useRouter();
+  const openGuide = () => {
+    useGuide.getState().set(true);
+    if (path !== '/app') router.push('/app');
+  };
   const { isConnected } = useAccount();
   const account = useHlAccount('');
   const status = useEngineStatus();
@@ -37,7 +43,7 @@ export function AppHeader() {
         </Link>
         <nav className={styles.nav} aria-label="App">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={path === n.href ? 'page' : undefined}>
+            <Link key={n.href} href={n.href} aria-current={path === n.href ? 'page' : undefined} data-tour={n.href === '/app/positions' ? 'open' : undefined}>
               {n.label}
             </Link>
           ))}
@@ -48,6 +54,9 @@ export function AppHeader() {
           </span>
         )}
         <div className={styles.right}>
+          <button type="button" className={styles.guide} onClick={openGuide} aria-label="How Lanx works, a short guide" title="Guide">
+            ?
+          </button>
           <MarketSearch />
           {isConnected && (
             <p className={styles.free}>
@@ -83,7 +92,7 @@ export function AppHeader() {
       )}
       <nav className={styles.bottom} aria-label="App, mobile">
         {NAV.slice(0, 3).map((n) => (
-          <Link key={n.href} href={n.href} aria-current={path === n.href ? 'page' : undefined}>
+          <Link key={n.href} href={n.href} aria-current={path === n.href ? 'page' : undefined} data-tour={n.href === '/app/positions' ? 'open' : undefined}>
             {n.label}
           </Link>
         ))}

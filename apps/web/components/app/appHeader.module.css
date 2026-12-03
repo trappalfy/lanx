@@ -40,6 +40,23 @@
   gap: 16px;
   margin-left: auto;
 }
+.guide {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(151, 252, 228, 0.22);
+  background: rgba(151, 252, 228, 0.05);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--foam);
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.guide:hover {
+  background: rgba(151, 252, 228, 0.12);
+  border-color: rgba(151, 252, 228, 0.4);
+}
 .free {
   font-size: 13.5px;
   color: var(--text-dim);
