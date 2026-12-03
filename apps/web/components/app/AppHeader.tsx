@@ -61,6 +61,12 @@ export function AppHeader() {
         <div className={styles.strip}>
           <p>
             <b>{onboarding.next.label}.</b> {onboarding.next.hint}
+            {onboarding.next.id === 'signin' && (
+              <>
+                {' '}
+                By signing in, you accept the <Link href="/terms">Terms</Link>.
+              </>
+            )}
           </p>
           <button type="button" disabled={onboarding.busy} onClick={onboarding.run}>
             {onboarding.busy ? 'Waiting for signature' : onboarding.next.label}

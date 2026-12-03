@@ -1,0 +1,103 @@
+import { Contact } from '@/components/site/Contact';
+import { facts } from '@/lib/server/facts';
+import { site } from '@/lib/site';
+
+export const metadata = {
+  title: 'Privacy',
+  description: 'What Lanx keeps about you, what is public, who else receives data and how long it is kept.',
+};
+
+# Privacy
+
+Last updated December 3, 2026.
+
+This page explains what Lanx keeps when you use lanx.fun and the Lanx app, why, who else receives it, and what you can do about it. "Lanx", "we" and "us" mean the people who build and run Lanx.
+
+In short:
+
+- There are no accounts. We do not ask for your name, email, phone number or documents. Your wallet address is how Lanx knows you.
+- There are no analytics, no advertising and no trackers on the site or in the app.
+- Your wallet address and your Lanx positions are public, in the Lanx ledger and on Hyperliquid.
+- The trading key Lanx uses for you is kept encrypted, and it is deleted when it ends.
+
+## What we keep and why
+
+**Your wallet address.** You sign in by signing a message with your wallet. We keep your address with the time of your first and your last sign-in. We use it to show your positions, to link your trading key, and to check that requests come from you.
+
+**Your signed requests.** When you open or close a position, you sign a request. We keep its content, the signature and its one-time number, as proof that you asked for that action.
+
+**Your positions and the engine's actions.** For each position we keep the market, the direction, the strike, the expiry, the budget, the size, the prices and fills, the fees, funding and the result, and every action the engine took. We need this to run your positions and to keep the ledger.
+
+**Your trading key.** Lanx creates a trading key for you and you approve it on Hyperliquid. We keep its address, its name and the date it ends. Its private key is encrypted with AES-256-GCM and only the engine can use it. When the key expires or is revoked, the encrypted private key is deleted. The record that the key existed stays.
+
+**A session cookie.** The cookie `lanx_session` keeps you signed in for up to 7 days. It is encrypted and holds only your wallet address and a one-time sign-in code. The site needs it to work, so there is no setting to turn it off.
+
+**IP addresses.** The site reads your IP address to limit how many requests one caller can make in a minute. It is held in memory for about a minute and is not written anywhere by our code. Our hosting provider keeps standard request logs, which include IP addresses. Those logs do not contain wallet addresses, and our code never writes an IP address and a wallet address together.
+
+**Engine logs.** The engine keeps technical logs to find and fix problems. They can contain wallet addresses and position details. They do not contain IP addresses.
+
+**Your browser.** The wallet connection tools store their connection state in your browser's storage. The app stores one technical flag for the length of a visit. The fonts come from our own site.
+
+We do not collect payment card details, and we do not sell or rent data.
+
+## What is public
+
+**The Lanx ledger.** Every action of the engine goes into a batch that anyone can download. A batch contains wallet addresses and the details of each position: the market, the direction, the strike, the expiry, prices, fills and fees. It does not contain keys or signatures.{facts.anchored ? ' The hash of each batch is published on the Elysium blockchain.' : ''} A batch cannot be changed or removed later, because that would break its hash.
+
+**Hyperliquid.** Hyperliquid is a public blockchain. Your positions, orders, fills and the name of your trading key are visible to anyone there, whether or not you use Lanx.
+
+## Who else receives data
+
+**Hyperliquid.** Your browser asks Hyperliquid directly for your balance and positions, so Hyperliquid sees your IP address and your wallet address. The engine sends your orders to Hyperliquid, signed with your trading key.
+
+{site.privyAppId && (
+  <p>
+    <strong>Privy.</strong> Lanx connects wallets through Privy. When you connect, Privy processes your wallet address and technical data such as your IP address and browser. Lanx uses Privy only to connect wallets, not to log in with an email or a social account. Privy's own privacy policy applies to that processing.
+  </p>
+)}
+
+**WalletConnect.** If you connect a wallet on your phone, for example by scanning a QR code, messages between the app and your wallet pass through WalletConnect's network.
+
+**Our hosting provider.** The site, the engine and the database run at Railway, a cloud hosting provider. It stores and processes the data described here for us.
+
+**Telegram.** The engine sends alerts about problems to the Lanx team through Telegram. Alerts name markets. They do not contain wallet addresses.
+
+**Derive.** We read option volatility from Derive. No data about you is sent there.
+
+We may also disclose data when the law requires it.
+
+## How long we keep it
+
+- Positions, actions, signed requests and the ledger: as long as Lanx runs, because the ledger has to stay complete to be checked.
+- The encrypted trading key: until the key expires or is revoked.
+- The session cookie: up to 7 days, or until you sign out.
+- IP addresses for the request limit: about a minute, in memory.
+- Our hosting provider's request logs: as long as the provider keeps them.
+
+## Your choices and rights
+
+You can browse the site without connecting a wallet. Signing out removes the session cookie. You can revoke your trading key on Hyperliquid at any time.
+
+Depending on where you live, you may have the right to see the data we keep about you, to have it corrected or deleted, or to object to how it is used. To ask, write to <Contact />. Lanx has no accounts, so we can find data only by wallet address, and we may ask you to sign a message to show that the wallet is yours.
+
+Some data cannot be deleted: what is public on Hyperliquid, what is in published ledger batches, and the records we need to run positions that are still open.
+
+## Security
+
+Trading keys are encrypted, the site works only over HTTPS, and few people can reach the servers. No system is perfectly secure. If something goes wrong that affects you, we will say so on the site or on X.
+
+## Children
+
+Lanx is not for anyone under 18.
+
+## Data in other countries
+
+Lanx and the services above can process data outside the country where you live.
+
+## Changes
+
+We may update this page. The date at the top shows the last change.
+
+## Contact
+
+Questions about your data: <Contact />.

@@ -42,7 +42,7 @@ export function useSignIn() {
       nonce,
       uri: window.location.origin,
       version: '1',
-      statement: 'Sign in to Lanx. This does not move funds.',
+      statement: `Sign in to Lanx. This does not move funds. I accept the Lanx Terms of use at ${window.location.origin}/terms.`,
       expirationTime: new Date(Date.now() + 10 * 60_000),
     });
     const signature = await signMessageAsync({ message });

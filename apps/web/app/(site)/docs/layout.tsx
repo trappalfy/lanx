@@ -9,6 +9,7 @@ const toc = [
   ['the-floor', 'The floor'],
   ['fees', 'Fees'],
   ['margin', 'Margin'],
+  ['limits', 'Limits'],
   ['expiry-and-renewal', 'Expiry and renewal'],
   ['risks', 'Risks'],
   ['ledger-and-verification', 'Ledger and verification'],

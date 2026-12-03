@@ -82,7 +82,7 @@ Every position has a running loss: the perp's realized and unrealized profit and
 - **At 90% of the budget** the same happens once more.
 - **At 97% of the budget** the engine closes the hedge. The position is closed with the reason "Closed at floor".
 
-Behind every position sits a reduce-only stop order on Hyperliquid, at the price where the remaining loss would reach the budget. It moves with each rebalance. It is there in case the engine is slow or down. If the net hedge of Both is below 10 dollars, no stop is placed, because there is almost no directional risk.
+Behind every position sits a reduce-only stop order on Hyperliquid, at the price where the remaining loss would reach the budget. It moves with each rebalance. It is there in case the engine is slow or down. If the hedge is below 10 dollars, which happens mostly with Both near the strike, no stop is placed, because Hyperliquid does not take orders that small and there is almost no directional risk.
 
 A very fast gap can push a loss a little past your budget. Prices can jump between two checks, or between a check and an order.
 
@@ -102,6 +102,16 @@ Positions use isolated margin. The engine sets leverage and keeps enough margin 
 
 Free margin still belongs to you. If the market moves faster than the hedge, Hyperliquid can liquidate the perp. In that case the position is closed with the reason "Liquidated" and is not opened again.
 
+<h2 id="limits">Limits</h2>
+
+- **Budget.** From {`$${facts.minBudget}`} to {`$${facts.maxBudget}`} per position. Some markets need more than the minimum, so that each adjustment is large enough for Hyperliquid to take. The ticket shows that amount.
+- **Size.** The option size compared with the budget has a ceiling: highest for BTC and ETH, lower for other coins, lowest for stocks. Short expiries far from the price reach it first. The ticket then asks for a closer strike or a later expiry.
+- **One position per market.** Hyperliquid nets positions per market, so an account holds one Lanx position on each market at a time.
+- **Room.** Lanx manages at most {facts.maxOpen} positions at once, and the total budget open across all users has a ceiling too. When either is reached, the app says "Lanx is full right now. Try again later."
+- **Pauses.** The engine stops taking new positions by itself when something is wrong, for example when Hyperliquid refuses requests or prices stop arriving, and starts again a few minutes after it clears. Open positions are still managed during a pause.
+
+Who may use Lanx is set out in the [Terms](/terms).
+
 <h2 id="expiry-and-renewal">Expiry and renewal</h2>
 
 At expiry the engine closes the hedge and the result stays in your account. You can close early at any time from Positions, with one signature.
@@ -119,6 +129,8 @@ You can also revoke the key on Hyperliquid at any time. A revoked or expired key
 - **Your own trades.** Trading the same market on the same account changes the position the engine keeps. If it does not match, the engine pauses rebalancing and asks you to resync or close.
 - **Funding.** Over long expiries, funding can take a visible share of the budget.
 - **Markets.** Prices on some markets follow assets that trade only part of the day. They can gap when the underlying market opens.
+- **Hyperliquid.** Every position lives on Hyperliquid and depends on its prices, its order matching and its rules. An outage or a change there affects every position.
+- **Emergency closes.** In an emergency, such as a fault in Lanx or a problem at Hyperliquid, Lanx can close open positions. A closed position keeps the result of that moment.
 
 Nothing here is financial advice. Lanx is software. Options carry risk, including the loss of your budget.
 

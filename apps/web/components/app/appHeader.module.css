@@ -66,6 +66,11 @@
   font-weight: 500;
   color: var(--foam);
 }
+.strip a {
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .strip button {
   flex: none;
   padding: 6px 14px;

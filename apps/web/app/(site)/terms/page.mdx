@@ -1,0 +1,158 @@
+import { Contact } from '@/components/site/Contact';
+import { facts } from '@/lib/server/facts';
+
+export const metadata = {
+  title: 'Terms',
+  description: 'The terms for using Lanx: who may use it, what the engine does on your account, the risks and the limits of our responsibility.',
+};
+
+# Terms of use
+
+Last updated December 3, 2026.
+
+These terms apply when you use lanx.fun, the Lanx app and the engine that manages Lanx positions. In these terms, "Lanx", "we" and "us" mean the people who build and run Lanx. "You" means the person or entity using it.
+
+By connecting a wallet, signing in, approving a trading key or opening a position, you agree to these terms. If you do not agree, do not use Lanx. Please read them together with the [Docs](/docs), which explain how positions work, and the [Privacy](/privacy) page.
+
+## 1. What Lanx is
+
+Lanx is software. It prices an option-like position with Black-Scholes and turns your budget into an option size. The engine then holds a perpetual future on your own Hyperliquid account and keeps adjusting it so that it follows the option.
+
+A Lanx position is not an options contract. There is no counterparty and no payout from Lanx. Your result is whatever the perp position makes or loses on Hyperliquid, after trading fees and funding.
+
+Lanx never holds your funds. They stay in your Hyperliquid account, under your wallet. Lanx is not an exchange, a broker, a custodian, an investment adviser or a fiduciary, and it does not act for you in any of those roles. Nothing on the site or in the app is financial, investment, tax or legal advice.
+
+Lanx is independent of Hyperliquid. When you trade through Lanx, you also use Hyperliquid, and Hyperliquid's own terms apply to that use.
+
+## 2. Who may use Lanx
+
+You may use Lanx only if all of the following are true:
+
+- You are at least 18 years old and can enter into a binding agreement.
+- You do not live in, are not located in, and are not incorporated or registered in the United States of America or Ontario, Canada.
+- You do not live in, are not located in, and are not incorporated or registered in a country or region under comprehensive sanctions, such as Cuba, Iran, North Korea, Syria, or the Crimea, Donetsk and Luhansk regions of Ukraine, and you are not a citizen of such a country or region.
+- You are not named on a sanctions list, such as those kept by the United Nations, the United States, the European Union or the United Kingdom, and you are not owned or controlled by someone who is.
+- Using Lanx is legal where you are.
+
+You must not use a VPN, a proxy or any other tool to hide where you are, and you must not give false information about where you live. We may limit or refuse access to anyone, for example by country, by wallet address or when the service is full.
+
+## 3. Your wallet and the trading key
+
+To trade, you approve a trading key on Hyperliquid from your own wallet. Lanx creates this key, keeps it encrypted on its servers and uses it only to run the positions you open through Lanx: to place, change and cancel orders, to place stop orders, and to set leverage and isolated margin.
+
+Hyperliquid lets a trading key trade on your whole account. It cannot withdraw or transfer your funds. We suggest a wallet used only for Lanx.
+
+A trading key is valid for up to 90 days. You can revoke it on Hyperliquid at any time. If you revoke it while a position is open, the engine can no longer manage that position, and it is up to you to manage or close it on Hyperliquid. If you do not renew the key, the engine closes your positions three days before it ends.
+
+You are responsible for your wallet, your seed phrase and your devices. Lanx will never ask for your seed phrase or for your wallet's private key.
+
+Do not trade a market yourself on the same account while a Lanx position is open on that market. Hyperliquid nets positions per market, so your trades change the position the engine keeps. When that happens, the engine stops adjusting the position and asks you to resync or close it.
+
+## 4. Positions
+
+When you open a position, you sign a request that names the market, the direction, the strike, the expiry and the budget. By signing it, you instruct the engine to open the hedge and to keep managing it until the position closes. That includes:
+
+- adjusting the hedge as the price moves;
+- resizing the position when its loss reaches 70% and 90% of the budget;
+- closing it when its loss reaches 97% of the budget, at expiry, or when you close it;
+- keeping a reduce-only stop order and isolated margin behind it on Hyperliquid.
+
+Prices move between the ticket and the order. If the size moves more than the ticket allows, the request is refused. Orders can fill at a worse price than shown, fill in part, or not fill.
+
+We may refuse to open a position for any reason, including the limits in section 6, missing prices or volatility data, or a pause.
+
+You can close a position early at any time from Positions.
+
+**The budget is not a cap on your loss.** It is the amount the floor is set to protect. A fast price gap, a delay, an outage at Lanx or at Hyperliquid, or a liquidation can push a loss past the budget. Fees and funding count toward the loss. The result of a position can also differ from the textbook option it follows, and it can be worse. The [Risks](/docs#risks) section of the Docs explains how.
+
+## 5. Fees
+
+Hyperliquid's trading fees and funding apply to every order and count toward your result.
+
+{facts.fee
+  ? `Lanx charges ${facts.fee} of each order the engine places. It is collected through Hyperliquid builder fees, which you approve in your wallet, and it shows in your fills.`
+  : 'Lanx takes no fee right now. If that changes, the fee will be shown in the app before you open a position, and it will be collected only through Hyperliquid builder fees that you approve in your wallet.'}
+
+## 6. Limits, pauses and emergencies
+
+We set limits on how Lanx is used, such as the smallest and largest budget, the size of a position compared with its budget, the number of positions open at once and the total budget open across all users. We may change these limits at any time.
+
+The engine pauses new positions by itself when something is wrong, for example when Hyperliquid refuses requests or prices stop arriving. We may also pause new positions by hand. Open positions are still managed during a pause.
+
+In an emergency we may close open positions, including all positions of all users at once. An emergency includes a fault in Lanx, a security problem, a problem at Hyperliquid, or a legal requirement. A closed position keeps the result it had at the moment it was closed.
+
+We may change, suspend or stop Lanx. If we decide to stop it, we will try to give notice and to close positions in an orderly way.
+
+## 7. Risks
+
+Using Lanx carries risk, and you accept it. This includes:
+
+- prices that move fast, gap, or move harder than priced;
+- liquidation of the hedge by Hyperliquid;
+- the engine being slow, wrong or unavailable;
+- outages, errors, rule changes or attacks at Hyperliquid, at wallet providers or on the blockchains involved;
+- wrong or late prices and volatility data;
+- loss or theft of your wallet or of a trading key;
+- funding and trading fees over the life of a position;
+- markets that follow assets which trade only part of the day;
+- changes in law that limit or end the use of Lanx.
+
+Only use money you can afford to lose.
+
+## 8. The public ledger
+
+The engine writes every action it takes into a ledger. Anyone can download it. It contains your wallet address and the details of your positions: the market, the direction, the strike, the expiry, prices, fills and fees. It does not contain keys or signatures.{facts.anchored ? ' The hash of each batch is published on the Elysium blockchain.' : ''} A published batch cannot be changed or removed, because that would break its hash.
+
+## 9. What you must not do
+
+You must not:
+
+- use Lanx to break the law, to evade sanctions, or to move the proceeds of crime;
+- use someone else's wallet without their permission;
+- attack, overload or probe Lanx, or try to get around its limits;
+- use a bug for your own gain; please tell us about it instead;
+- copy the site or the Lanx name and brand to pass something else off as Lanx.
+
+## 10. Lanx's name and content
+
+The Lanx name, logo, design and texts belong to Lanx. You may not use them without our permission, except to refer to Lanx.
+
+## 11. Other services
+
+Lanx relies on services it does not control, including Hyperliquid, your wallet, Privy and WalletConnect for connecting wallets, Derive for volatility data, and our hosting provider. We are not responsible for them. Their own terms apply to your use of them.
+
+## 12. No warranties
+
+Lanx is provided "as is" and "as available". To the fullest extent the law allows, we disclaim all warranties, whether express or implied, including warranties of merchantability, fitness for a particular purpose, accuracy and non-infringement.
+
+We do not promise that Lanx will be available, secure or free of errors, that any position will be opened, adjusted or closed at any particular price or time, or that any position will reach any result.
+
+## 13. Limitation of liability
+
+To the fullest extent the law allows, Lanx and the people who build and run it are not liable for any indirect, incidental, special, consequential or punitive damages, or for lost profits, trading losses, lost funds or lost data, that come from your use of Lanx, of Hyperliquid or of any other service, even if we were told such damage was possible.
+
+To the fullest extent the law allows, our total liability to you for all claims is limited to the greater of the Lanx fees you paid in the 12 months before the claim and 100 US dollars.
+
+Some places do not allow these limits. Where that is the case, they apply as far as the law allows.
+
+## 14. Your responsibility to us
+
+If your breach of these terms or your misuse of Lanx leads to a claim against us, you agree to cover the losses and reasonable costs that claim causes us.
+
+## 15. Taxes
+
+You are responsible for any taxes on your trading and for reporting it.
+
+## 16. Changes to these terms
+
+We may update these terms. The date at the top shows the last change. If a change matters for your positions, we will announce it on the site or on X. If you keep using Lanx after a change, you accept the new terms. If you do not accept them, stop using Lanx and close your positions.
+
+## 17. Disputes and the rest
+
+If you have a complaint, write to us first and give us 30 days to resolve it.
+
+If a court finds part of these terms invalid, the rest stays in force. If we do not enforce a part of these terms, we have not given it up. These terms, together with the Privacy page, are the whole agreement between you and Lanx about Lanx.
+
+## 18. Contact
+
+Questions about these terms: <Contact />.
