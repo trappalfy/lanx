@@ -34,14 +34,13 @@ export function Header() {
     return () => window.removeEventListener('scroll', on);
   }, []);
 
-  // The token's place: its link once the ticker and contract are set, a quiet note until then.
-  const extra = showTicker ? (
+  // The token's link once the ticker and contract are set. Until then a note sits by the buttons on the right.
+  const ticker = showTicker ? (
     <a href={`${site.explorer}/address/${site.tokenCa}`} target="_blank" rel="noreferrer" className={styles.ticker} onClick={() => setOpen(false)}>
       ${site.ticker}
     </a>
-  ) : (
-    <span className={styles.noToken}>Token not live yet</span>
-  );
+  ) : null;
+  const note = showTicker ? null : <span className={styles.noToken}>Token not live yet</span>;
 
   return (
     <header className={styles.header}>
@@ -55,9 +54,10 @@ export function Header() {
               {l.label}
             </Link>
           ))}
-          {extra}
+          {ticker}
         </nav>
         <div className={styles.actions} data-live={site.appLive}>
+          {note}
           {site.xUrl && (
             <a href={site.xUrl} target="_blank" rel="noreferrer" className={styles.social} aria-label="Lanx on X">
               <XLogo />
@@ -77,7 +77,7 @@ export function Header() {
             {l.label}
           </Link>
         ))}
-        {extra}
+        {ticker ?? note}
       </nav>
     </header>
   );

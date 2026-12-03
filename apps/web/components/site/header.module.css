@@ -47,6 +47,7 @@
   font-size: 14.5px;
 }
 .nav a {
+  white-space: nowrap;
   color: var(--text-dim);
   transition: color 0.2s var(--ease);
 }
@@ -56,14 +57,18 @@
 .ticker {
   font-family: var(--mono);
 }
+/* Sits by the buttons on the right, tinted so it is seen but not taken for a button. */
 .noToken {
-  align-self: center;
-  padding: 3px 11px;
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  margin-right: 8px;
+  padding: 0 18px;
   border-radius: var(--r-pill);
-  border: 1px solid rgba(151, 252, 228, 0.14);
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--text-soft);
+  border: 1px solid rgba(151, 252, 228, 0.3);
+  background: rgba(151, 252, 228, 0.06);
+  font-size: 14.5px;
+  color: var(--mint);
   white-space: nowrap;
   cursor: default;
 }
@@ -128,6 +133,19 @@
 .sheet {
   display: none;
 }
+/* Narrow desktops: tighter spacing keeps the links, the token note and the buttons on one line. */
+@media (max-width: 1100px) {
+  .bar {
+    gap: 20px;
+  }
+  .nav {
+    gap: 22px;
+  }
+  .noToken {
+    margin-right: 4px;
+    padding: 0 14px;
+  }
+}
 @media (max-width: 900px) {
   .bar {
     gap: 8px;
@@ -138,6 +156,10 @@
   }
   .actions {
     margin-left: auto;
+  }
+  /* No room in the bar on small screens: the note shows in the menu instead. */
+  .actions .noToken {
+    display: none;
   }
   .burger {
     display: block;
@@ -175,8 +197,9 @@
   }
   .sheet .noToken {
     align-self: flex-start;
+    height: 36px;
     margin: 14px 0 10px;
-    font-size: 13.5px;
+    font-size: 14.5px;
   }
 }
 @media (max-width: 400px) {
