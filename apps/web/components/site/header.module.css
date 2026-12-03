@@ -56,6 +56,27 @@
 .ticker {
   font-family: var(--mono);
 }
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.social {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(151, 252, 228, 0.16);
+  background: rgba(151, 252, 228, 0.04);
+  color: var(--foam);
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.social:hover {
+  background: rgba(151, 252, 228, 0.12);
+  border-color: rgba(151, 252, 228, 0.3);
+}
 .cta {
   height: 44px;
   padding-inline: 20px;
@@ -104,7 +125,7 @@
   .nav {
     display: none;
   }
-  .cta {
+  .actions {
     margin-left: auto;
   }
   .burger {
@@ -143,6 +164,17 @@
   }
 }
 @media (max-width: 400px) {
+  .actions {
+    gap: 6px;
+  }
+  .social {
+    width: 40px;
+    height: 40px;
+  }
+  /* "Launching soon" leaves no room for it on a narrow phone. */
+  .actions[data-live='false'] .social {
+    display: none;
+  }
   .cta {
     padding-inline: 14px;
     font-size: 13.5px;

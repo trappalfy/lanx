@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { showTicker, site } from '@/lib/site';
+import { XLogo } from './XLogo';
 import styles from './header.module.css';
 
 const links = [
@@ -35,11 +36,6 @@ export function Header() {
 
   const extra = (
     <>
-      {site.xUrl && (
-        <a href={site.xUrl} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
-          X
-        </a>
-      )}
       {showTicker && (
         <a href={`${site.explorer}/address/${site.tokenCa}`} target="_blank" rel="noreferrer" className={styles.ticker} onClick={() => setOpen(false)}>
           ${site.ticker}
@@ -62,9 +58,16 @@ export function Header() {
           ))}
           {extra}
         </nav>
-        <Link href="/app" className={`btn btn-primary ${styles.cta}`}>
-          {site.appLive ? 'Open app' : 'Launching soon'}
-        </Link>
+        <div className={styles.actions} data-live={site.appLive}>
+          {site.xUrl && (
+            <a href={site.xUrl} target="_blank" rel="noreferrer" className={styles.social} aria-label="Lanx on X">
+              <XLogo />
+            </a>
+          )}
+          <Link href="/app" className={`btn btn-primary ${styles.cta}`}>
+            {site.appLive ? 'Open app' : 'Launching soon'}
+          </Link>
+        </div>
         <button type="button" className={styles.burger} aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((v) => !v)}>
           <span data-open={open} />
         </button>
