@@ -65,6 +65,9 @@ export function Water({ quiet = false, light = [0.64, 0.86], gain = 1, className
         renderer.dpr = scale;
         renderer.setSize(el.clientWidth, el.clientHeight);
         uniforms.uRes.value = [gl.canvas.width, gl.canvas.height];
+        // A new size empties the canvas. Drawing again at once keeps that empty frame,
+        // which shows as a black flash, off the screen.
+        renderer.render({ scene: mesh });
       };
       const ro = new ResizeObserver(resize);
       ro.observe(el);
